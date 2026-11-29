@@ -55,7 +55,7 @@ const selectedEntries = $derived(
 	/>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+<div class="page-shell">
 	<header class="pb-6 border-b border-[#f0f0f0]">
 		<h1 class="font-semibold text-[24px] leading-tight tracking-[-0.035em] text-[#0a0a0a] sm:text-[28px]">
 			Availability grid

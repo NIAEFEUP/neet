@@ -14,7 +14,7 @@ const message = $derived(data.error);
 	<meta name="description" content="Sign in to neet with your organisation Google account." />
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-sm flex-col justify-center px-6 py-20">
+<div class="page-shell flex flex-col justify-center py-20" data-width="narrow">
 	<div class="flex items-center gap-2">
 		<img src={logo} alt="" width="24" height="24" class="h-6 w-6" />
 		<span class="font-semibold text-[19px] leading-none tracking-[-0.05em] text-[#0a0a0a]">neet</span>
