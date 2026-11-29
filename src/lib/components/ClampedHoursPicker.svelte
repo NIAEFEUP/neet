@@ -473,7 +473,7 @@ function reset() {
 	>
 		<div
 			class={[
-				"rail pointer-events-none absolute inset-y-0 rounded-[21px] bg-muted ring-1 ring-foreground/5 [corner-shape:squircle]",
+				"rail pointer-events-none absolute inset-y-0 bg-muted ring-1 ring-foreground/5",
 				{ "is-dragging": drag !== null },
 			]}
 			style:left={railLeft}
@@ -483,7 +483,7 @@ function reset() {
 		<div
 			{@attach blockAttachment}
 			class={[
-				"clamped-block absolute top-[5px] bottom-[5px] flex items-center rounded-[16px] bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] [corner-shape:squircle]",
+				"clamped-block absolute top-[5px] bottom-[5px] flex items-center bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]",
 				{ "is-dragging": drag !== null },
 			]}
 			style:left={blockLeft}
@@ -622,6 +622,8 @@ function reset() {
 
 <style>
 	.rail {
+		border-radius: 21px;
+		corner-shape: squircle;
 		transition:
 			left 200ms var(--ease-out),
 			right 200ms var(--ease-out);
@@ -632,6 +634,8 @@ function reset() {
 	}
 
 	.clamped-block {
+		border-radius: 16px;
+		corner-shape: squircle;
 		container-type: inline-size;
 		touch-action: pan-y;
 		cursor: grab;
