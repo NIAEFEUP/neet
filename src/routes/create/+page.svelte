@@ -195,7 +195,7 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 	/>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-xl px-5 pt-10 pb-14 sm:px-6 sm:py-12">
+<div class="page-shell" data-width="form">
 	<header class="mb-9 sm:mb-10">
 		<h1 class="text-2xl font-semibold tracking-tight">Create an event</h1>
 		<p class="mt-2 text-sm text-muted-foreground">
@@ -322,43 +322,49 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 				Schedule
 			</h2>
 
-			<div class="space-y-2.5 align">
-				<p class="text-sm font-medium">Dates</p>
-				<RangeCalendar
-					bind:value={range}
-					onValueChange={handleRangeChange}
-					minValue={minDate}
-					maxDays={30}
-					calendarLabel="Event dates"
-					class="mx-auto w-fit"
-				/>
-				{#if dateError}
-					<p class="text-sm text-destructive" role="alert">{dateError}</p>
-				{/if}
-			</div>
+			<div
+				class="grid gap-5 md:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] md:gap-8 lg:gap-10"
+			>
+				<div class="space-y-2.5">
+					<p class="text-sm font-medium">Dates</p>
+					<RangeCalendar
+						bind:value={range}
+						onValueChange={handleRangeChange}
+						minValue={minDate}
+						maxDays={30}
+						calendarLabel="Event dates"
+						class="mx-auto w-fit md:mx-0"
+					/>
+					{#if dateError}
+						<p class="text-sm text-destructive" role="alert">{dateError}</p>
+					{/if}
+				</div>
 
-			<ClampedHoursPicker bind:value={timeWindow} />
+				<div class="space-y-5">
+					<ClampedHoursPicker bind:value={timeWindow} />
 
-			<div class="space-y-2.5">
-				<Label for="timezone">Timezone</Label>
-				<Select.Root
-					type="single"
-					name="timezone"
-					bind:value={selectedTimezone}
-					required
-				>
-					<Select.Trigger
-						id="timezone"
-						class="w-full pl-3.5 pr-3 data-[size=default]:h-11 sm:data-[size=default]:h-9"
-					>
-						<Select.Value placeholder="Select a timezone" />
-					</Select.Trigger>
-					<Select.Content>
-						{#each timezones as timezone (timezone)}
-							<Select.Item value={timezone} label={timezone}>{timezone}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
+					<div class="space-y-2.5">
+						<Label for="timezone">Timezone</Label>
+						<Select.Root
+							type="single"
+							name="timezone"
+							bind:value={selectedTimezone}
+							required
+						>
+							<Select.Trigger
+								id="timezone"
+								class="w-full pl-3.5 pr-3 data-[size=default]:h-11 sm:data-[size=default]:h-9"
+							>
+								<Select.Value placeholder="Select a timezone" />
+							</Select.Trigger>
+							<Select.Content>
+								{#each timezones as timezone (timezone)}
+									<Select.Item value={timezone} label={timezone}>{timezone}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					</div>
+				</div>
 			</div>
 		</section>
 
