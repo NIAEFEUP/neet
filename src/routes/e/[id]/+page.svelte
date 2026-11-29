@@ -267,11 +267,11 @@ onMount(() => {
 	/>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+<div class="page-shell">
 	<header
 		class={headerHasColor
 			? "rounded-xl px-5 py-6 sm:px-7 sm:py-7"
-			: "px-5 pb-2 sm:px-7"}
+			: "pb-2"}
 		style:background-color={headerHasColor ? eventColor : undefined}
 	>
 		<div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
@@ -463,7 +463,7 @@ onMount(() => {
 		</aside>
 	{/snippet}
 
-	<div class="mt-8 px-5 sm:px-7">
+	<div class="mt-8">
 		{#if view === "responses"}
 			<div
 				class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-8"
