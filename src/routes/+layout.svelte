@@ -45,7 +45,7 @@ async function signOut() {
 	class="sticky top-0 z-40 border-b border-[#e8e8e8] bg-white/90 backdrop-blur-sm"
 	style="height: calc(3rem + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);"
 >
-	<div class="mx-auto flex h-full w-full max-w-[1200px] items-center justify-between px-4 sm:px-6">
+	<div class="page-container flex h-full items-center justify-between">
 		<a
 			href={resolve("/")}
 			class="inline-flex items-center gap-2 rounded-md py-1 text-[#0a0a0a]"
