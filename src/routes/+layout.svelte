@@ -24,7 +24,7 @@ async function signOut() {
 		// Even if the request fails, drop the client anyway.
 	}
 	signingOut = false;
-	await goto("/login", { invalidateAll: true });
+	await goto(resolve("/login"), { invalidateAll: true });
 }
 </script>
 
