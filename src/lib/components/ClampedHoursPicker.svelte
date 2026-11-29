@@ -473,7 +473,7 @@ function reset() {
 	>
 		<div
 			class={[
-				"rail pointer-events-none absolute inset-y-0 rounded-[21px] bg-muted ring-1 ring-foreground/5 [corner-shape:squircle]",
+				"rail pointer-events-none absolute inset-y-0 bg-muted ring-1 ring-foreground/5",
 				{ "is-dragging": drag !== null },
 			]}
 			style:left={railLeft}
@@ -483,7 +483,7 @@ function reset() {
 		<div
 			{@attach blockAttachment}
 			class={[
-				"clamped-block absolute top-[5px] bottom-[5px] flex items-center rounded-[16px] bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] [corner-shape:squircle]",
+				"clamped-block absolute top-[5px] bottom-[5px] flex items-center bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]",
 				{ "is-dragging": drag !== null },
 			]}
 			style:left={blockLeft}
@@ -622,6 +622,8 @@ function reset() {
 
 <style>
 	.rail {
+		/* See the squircle note on .clamped-block. */
+		border-radius: 12px;
 		transition:
 			left 200ms var(--ease-out),
 			right 200ms var(--ease-out);
@@ -632,6 +634,11 @@ function reset() {
 	}
 
 	.clamped-block {
+		/* `corner-shape` ships in Chromium only. WebKit draws a plain circular
+		   corner from the same radius, and at 16px on a 38px-tall block that
+		   reads as a pill, so the fallback tightens the radius until the
+		   silhouette matches the squircle. Measured against both renders. */
+		border-radius: 9px;
 		container-type: inline-size;
 		touch-action: pan-y;
 		cursor: grab;
@@ -639,6 +646,18 @@ function reset() {
 			left 200ms var(--ease-out),
 			width 200ms var(--ease-out),
 			scale 150ms var(--ease-out);
+	}
+
+	@supports (corner-shape: squircle) {
+		.rail {
+			border-radius: 21px;
+			corner-shape: squircle;
+		}
+
+		.clamped-block {
+			border-radius: 16px;
+			corner-shape: squircle;
+		}
 	}
 
 	/* A small window still needs a comfortable grab area. The visual block
