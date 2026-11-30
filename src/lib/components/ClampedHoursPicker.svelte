@@ -153,6 +153,20 @@ type Drag = {
 };
 
 let drag = $state<Drag | null>(null);
+
+/**
+ * Safari ignores `user-select: none` once a drag leaves the track and starts
+ * selecting the nearest text instead. Cancel every selection attempt from the
+ * moment the pointer goes down until it is released.
+ */
+$effect(() => {
+	if (!drag) return;
+
+	const cancelSelection = (event: Event) => event.preventDefault();
+	document.addEventListener("selectstart", cancelSelection);
+	return () => document.removeEventListener("selectstart", cancelSelection);
+});
+
 /** The point the block pinches toward while pressed. */
 let squeezeOrigin = $state("50% 50%");
 /** The whole-window pinch follows the point where the block was picked up. */
@@ -233,6 +247,9 @@ function beginBlockDrag(event: PointerEvent) {
 	// The block sits on top of the track: its gesture must not also count as
 	// a track click.
 	event.stopPropagation();
+	// Suppress the native text-selection drag that would otherwise start once
+	// the pointer overshoots the track into selectable content.
+	event.preventDefault();
 	hapticTap();
 
 	const rect = block.getBoundingClientRect();
@@ -390,6 +407,9 @@ function finishBlockDrag(event?: PointerEvent) {
 
 function handleTrackPointerDown(event: PointerEvent) {
 	if (event.pointerType === "mouse" && event.button !== 0) return;
+
+	// A press that slides off the rail is still a click-jump, not a selection.
+	event.preventDefault();
 
 	const hour = hourAt(event.clientX);
 	const midpoint = (start + end) / 2;
