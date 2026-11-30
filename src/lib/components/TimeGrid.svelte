@@ -1,10 +1,12 @@
 <script lang="ts">
 import { tick } from "svelte";
+import { SLOT_MINUTES } from "../time-window";
 import {
 	formatDayRange,
-	formatHour,
-	hoursBetween,
+	formatTime,
+	MINUTES_PER_DAY,
 	normalizeDays,
+	slotsBetween,
 } from "./time-grid/date-utils";
 import {
 	columnId,
@@ -45,10 +47,12 @@ const TOUCH_SLOP_PX = 10;
 interface Props {
 	/** The day columns to render. ISO dates ('YYYY-MM-DD') or local `Date`s. */
 	dates: DayInput[];
-	/** First hour row, inclusive. Defaults to midnight. */
-	startHour?: number;
-	/** Last hour boundary, exclusive. Defaults to the end of the day. */
-	endHour?: number;
+	/** First row, in minutes since midnight, inclusive. Defaults to midnight. */
+	startMinute?: number;
+	/** Last boundary, in minutes since midnight, exclusive. Defaults to the day's end. */
+	endMinute?: number;
+	/** Length of one row, in minutes. Defaults to the app-wide 30. */
+	slotMinutes?: number;
 	/** The brush new drags apply. */
 	mode?: CellMode;
 	selected?: SelectedCells;
@@ -59,8 +63,9 @@ interface Props {
 
 let {
 	dates,
-	startHour = 0,
-	endHour = 24,
+	startMinute = 0,
+	endMinute = MINUTES_PER_DAY,
+	slotMinutes = SLOT_MINUTES,
 	mode = "yes",
 	selected = $bindable({}),
 	onchange,
@@ -71,7 +76,7 @@ let {
 const idPrefix = $props.id();
 
 let days = $derived(normalizeDays(dates));
-let hours = $derived(hoursBetween(startHour, endHour));
+let slots = $derived(slotsBetween(startMinute, endMinute, slotMinutes));
 
 const gridState = new TimeGridState({
 	getSelected: () => selected,
@@ -81,6 +86,7 @@ const gridState = new TimeGridState({
 	},
 	getDays: () => days,
 	getMode: () => mode,
+	getSlotMinutes: () => slotMinutes,
 });
 
 // Paging. The page index is clamped on read rather than corrected in an effect,
@@ -95,7 +101,7 @@ let rangeLabel = $derived(formatDayRange(visibleDays));
 
 // Keyboard cursor. The grid itself is the single tab stop; arrows move this
 // cursor and `aria-activedescendant` tells assistive technology which cell it is
-// on, so a screen reader is not forced through every hour of every day.
+// on, so a screen reader is not forced through every slot of every day.
 let focusedCell = $state<CellCoord | null>(null);
 let gridFocused = $state(false);
 let hintId = $derived(`${idPrefix}-hint`);
@@ -104,17 +110,17 @@ let hintId = $derived(`${idPrefix}-hint`);
 // active cell pointing outside the grid. Nothing has to correct the stored
 // coordinate in an effect.
 let activeCell = $derived.by<CellCoord | null>(() => {
-	if (!focusedCell || !days.length || !hours.length) return null;
+	if (!focusedCell || !days.length || !slots.length) return null;
 
 	return {
 		dayIndex: Math.min(focusedCell.dayIndex, days.length - 1),
-		hour: hours.includes(focusedCell.hour) ? focusedCell.hour : hours[0],
+		minute: slots.includes(focusedCell.minute) ? focusedCell.minute : slots[0],
 	};
 });
 
 let activeDescendant = $derived(
 	activeCell
-		? gridCellId(idPrefix, activeCell.dayIndex, activeCell.hour)
+		? gridCellId(idPrefix, activeCell.dayIndex, activeCell.minute)
 		: undefined,
 );
 
@@ -265,7 +271,7 @@ function handleWindowBlur() {
 function handleGridFocus() {
 	gridFocused = true;
 
-	if (!visibleDays.length || !hours.length) return;
+	if (!visibleDays.length || !slots.length) return;
 
 	const lastVisibleDay = pageStart + visibleDays.length - 1;
 	if (
@@ -273,7 +279,7 @@ function handleGridFocus() {
 		activeCell.dayIndex < pageStart ||
 		activeCell.dayIndex > lastVisibleDay
 	) {
-		focusedCell = { dayIndex: pageStart, hour: hours[0] };
+		focusedCell = { dayIndex: pageStart, minute: slots[0] };
 		scrollCellIntoView(focusedCell);
 	}
 }
@@ -286,7 +292,7 @@ function handleGridBlur() {
 
 function scrollCellIntoView(coord: CellCoord) {
 	document
-		.getElementById(gridCellId(idPrefix, coord.dayIndex, coord.hour))
+		.getElementById(gridCellId(idPrefix, coord.dayIndex, coord.minute))
 		?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -296,23 +302,23 @@ function setFocus(coord: CellCoord) {
 	scrollCellIntoView(coord);
 }
 
-function moveFocus(base: CellCoord, dayDelta: number, hourDelta: number) {
+function moveFocus(base: CellCoord, dayDelta: number, slotDelta: number) {
 	const lastVisibleDay = pageStart + visibleDays.length - 1;
 	const dayIndex = clamp(base.dayIndex + dayDelta, pageStart, lastVisibleDay);
-	const hourIndex = clamp(
-		hours.indexOf(base.hour) + hourDelta,
+	const slotIndex = clamp(
+		slots.indexOf(base.minute) + slotDelta,
 		0,
-		hours.length - 1,
+		slots.length - 1,
 	);
 
-	setFocus({ dayIndex, hour: hours[hourIndex] });
+	setFocus({ dayIndex, minute: slots[slotIndex] });
 }
 
 function handleGridKeyDown(event: KeyboardEvent) {
 	if (event.altKey || event.ctrlKey || event.metaKey) return;
-	if (!visibleDays.length || !hours.length) return;
+	if (!visibleDays.length || !slots.length) return;
 
-	const base = activeCell ?? { dayIndex: pageStart, hour: hours[0] };
+	const base = activeCell ?? { dayIndex: pageStart, minute: slots[0] };
 
 	switch (event.key) {
 		case "ArrowLeft":
@@ -333,13 +339,13 @@ function handleGridKeyDown(event: KeyboardEvent) {
 			return;
 		case "Home":
 			event.preventDefault();
-			setFocus({ dayIndex: base.dayIndex, hour: hours[0] });
+			setFocus({ dayIndex: base.dayIndex, minute: slots[0] });
 			return;
 		case "End":
 			event.preventDefault();
 			setFocus({
 				dayIndex: base.dayIndex,
-				hour: hours[hours.length - 1],
+				minute: slots[slots.length - 1],
 			});
 			return;
 		case "PageUp":
@@ -376,7 +382,7 @@ async function changePage(delta: number) {
 		);
 		focusedCell = {
 			dayIndex: clamp(current.dayIndex, target * DAYS_PER_PAGE, lastPageDay),
-			hour: current.hour,
+			minute: current.minute,
 		};
 
 		// The new page's cells do not exist until the update flushes.
@@ -436,17 +442,17 @@ function preventScrollWhilePainting(node: HTMLElement) {
 		onClear={() => gridState.clearSelection()}
 	/>
 
-	{#if visibleDays.length === 0 || hours.length === 0}
+	{#if visibleDays.length === 0 || slots.length === 0}
 		<p class="px-2 py-6 text-center text-[13px] text-[#9b9b9b]">
 			There are no dates to show for this event.
 		</p>
 	{:else}
 		<!-- No card, no canvas, no gutter: the grid sits on the page. What separated
 		     tiles before was a 2px gap on every edge — 170-odd little voids. Now the
-		     only structure is the hour rules, and the only colour is what you chose. -->
+		     only structure is the row rules, and the only colour is what you chose. -->
 		<div class="max-h-[70dvh] overflow-auto overscroll-none">
 			<!-- Nothing caps a `1fr` column, so on a wide screen a two-day range turned
-			     each hour into a 7:1 plank. A capped column keeps every tile the same
+			     each slot into a 7:1 plank. A capped column keeps every tile the same
 			     shape no matter how many days are on screen. -->
 			<div
 				class="grid select-none outline-none"
@@ -454,7 +460,7 @@ function preventScrollWhilePainting(node: HTMLElement) {
 				tabindex="0"
 				aria-label={label}
 				aria-describedby={hintId}
-				aria-rowcount={hours.length + 1}
+				aria-rowcount={slots.length + 1}
 				aria-colcount={visibleDays.length + 1}
 				aria-activedescendant={activeDescendant}
 				style="grid-template-columns: 44px repeat({visibleDays.length}, minmax(0, 120px)); grid-auto-rows: 36px; column-gap: 2px;"
@@ -471,30 +477,30 @@ function preventScrollWhilePainting(node: HTMLElement) {
 					{idPrefix}
 				/>
 
-				{#each hours as currentHour (currentHour)}
+				{#each slots as currentMinute (currentMinute)}
 					<div role="row" class="contents">
 						<div
 							class="sticky left-0 z-10 flex items-center justify-end bg-white pr-2 text-[11px] text-[#b5b5b5] tabular-nums"
 							role="rowheader"
-							id={rowId(idPrefix, currentHour)}
+							id={rowId(idPrefix, currentMinute)}
 						>
-							{formatHour(currentHour)}
+							{formatTime(currentMinute)}
 						</div>
 
 						{#each visibleDays as day, index (day.getTime())}
 							{@const dayIndex = pageStart + index}
 							<TimeGridCell
-								id={gridCellId(idPrefix, dayIndex, currentHour)}
-								labelledBy={`${columnId(idPrefix, dayIndex)} ${rowId(idPrefix, currentHour)}`}
+								id={gridCellId(idPrefix, dayIndex, currentMinute)}
+								labelledBy={`${columnId(idPrefix, dayIndex)} ${rowId(idPrefix, currentMinute)}`}
 								{dayIndex}
-								hour={currentHour}
+								minute={currentMinute}
 								date={day}
-								visualState={gridState.getCellVisualState(dayIndex, currentHour)}
-								radius={gridState.getCellRadius(dayIndex, currentHour)}
-								selected={gridState.isSelected(dayIndex, currentHour)}
+								visualState={gridState.getCellVisualState(dayIndex, currentMinute)}
+								radius={gridState.getCellRadius(dayIndex, currentMinute)}
+								selected={gridState.isSelected(dayIndex, currentMinute)}
 								focused={gridFocused &&
 									activeCell?.dayIndex === dayIndex &&
-									activeCell?.hour === currentHour}
+									activeCell?.minute === currentMinute}
 							/>
 						{/each}
 					</div>
@@ -504,7 +510,7 @@ function preventScrollWhilePainting(node: HTMLElement) {
 	{/if}
 
 	<p id={hintId} class="sr-only">
-		Use the arrow keys to move between hours, and Enter or Space to mark or
+		Use the arrow keys to move between slots, and Enter or Space to mark or
 		clear one.
 	</p>
 

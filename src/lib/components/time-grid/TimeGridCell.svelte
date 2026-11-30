@@ -8,7 +8,8 @@ interface Props {
 	/** Space-separated column and row header ids, used as the accessible name. */
 	labelledBy: string;
 	dayIndex: number;
-	hour: number;
+	/** Start of the slot, in minutes since midnight. */
+	minute: number;
 	date?: Date | string;
 	visualState: CellVisualState;
 	/** Corner radii in TL TR BR BL order, computed from the painted region. */
@@ -22,7 +23,7 @@ let {
 	id,
 	labelledBy,
 	dayIndex,
-	hour,
+	minute,
 	date,
 	visualState,
 	radius,
@@ -56,5 +57,5 @@ let shape = $derived(
 	data-cell
 	data-day={dayIndex}
 	data-date={dateStr}
-	data-hour={hour}
+	data-minute={minute}
 ></div>

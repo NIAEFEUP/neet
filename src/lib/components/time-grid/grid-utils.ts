@@ -2,28 +2,34 @@ import { formatDateISO } from "./date-utils";
 import type { CellCoord, CellVisualState, DayInput } from "./types";
 
 /**
- * Serializes a cell's coordinates to a unique string key.
+ * Serializes a cell's coordinates to a unique string key. The time is the
+ * slot's start as `'HH:MM'`, so hour and half-hour grids share one format.
  * Accepts the same day values as the grid: a local `Date` or `'YYYY-MM-DD'`.
  */
-export function cellKey(day: DayInput, hour: number): string {
+export function cellKey(day: DayInput, minute: number): string {
 	const dateStr =
 		typeof day === "string" ? day.slice(0, 10) : formatDateISO(day);
-	const hourStr = String(hour).padStart(2, "0");
-	return `${dateStr}T${hourStr}:00`;
+	const hours = String(Math.floor(minute / 60)).padStart(2, "0");
+	const minutes = String(minute % 60).padStart(2, "0");
+	return `${dateStr}T${hours}:${minutes}`;
 }
 
 /**
- * Parses a serialized cell key back into its ISO date and hour.
+ * Parses a serialized cell key back into its ISO date and start minute.
  */
 export function parseCellKey(
 	key: string,
-): { date: string; hour: number } | null {
-	const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):00$/.exec(key);
+): { date: string; minute: number } | null {
+	const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(key);
 	if (!match) return null;
+
+	const hour = Number.parseInt(match[2], 10);
+	const minute = Number.parseInt(match[3], 10);
+	if (hour > 23 || minute > 59) return null;
 
 	return {
 		date: match[1],
-		hour: Number.parseInt(match[2], 10),
+		minute: hour * 60 + minute,
 	};
 }
 
@@ -35,14 +41,22 @@ export function cellKeyToDate(key: string): Date | null {
 	if (!parsed) return null;
 
 	const [year, month, day] = parsed.date.split("-").map(Number);
-	return new Date(year, month - 1, day, parsed.hour, 0, 0, 0);
+	return new Date(
+		year,
+		month - 1,
+		day,
+		Math.floor(parsed.minute / 60),
+		parsed.minute % 60,
+		0,
+		0,
+	);
 }
 
 /**
  * Converts a JavaScript Date object directly to a cell key.
  */
 export function dateToCellKey(date: Date): string {
-	return cellKey(date, date.getHours());
+	return cellKey(date, date.getHours() * 60 + date.getMinutes());
 }
 
 /**
@@ -52,19 +66,21 @@ export function getCellsInRect(
 	start: CellCoord,
 	end: CellCoord,
 	days: DayInput[],
+	slotMinutes: number,
 ): string[] {
+	const step = Math.max(1, slotMinutes);
 	const minDay = Math.min(start.dayIndex, end.dayIndex);
 	const maxDay = Math.max(start.dayIndex, end.dayIndex);
-	const minHour = Math.min(start.hour, end.hour);
-	const maxHour = Math.max(start.hour, end.hour);
+	const minMinute = Math.min(start.minute, end.minute);
+	const maxMinute = Math.max(start.minute, end.minute);
 
 	const cells: string[] = [];
 	for (let d = minDay; d <= maxDay; d++) {
 		const day = days[d];
 		if (!day) continue;
 
-		for (let h = minHour; h <= maxHour; h++) {
-			cells.push(cellKey(day, h));
+		for (let m = minMinute; m <= maxMinute; m += step) {
+			cells.push(cellKey(day, m));
 		}
 	}
 	return cells;
@@ -82,11 +98,11 @@ export function getCellCoordFromPoint(
 	if (!cell) return null;
 
 	const dayIndex = Number(cell.getAttribute("data-day"));
-	const hour = Number(cell.getAttribute("data-hour"));
+	const minute = Number(cell.getAttribute("data-minute"));
 
-	if (Number.isNaN(dayIndex) || Number.isNaN(hour)) return null;
+	if (Number.isNaN(dayIndex) || Number.isNaN(minute)) return null;
 
-	return { dayIndex, hour };
+	return { dayIndex, minute };
 }
 
 /**
@@ -97,16 +113,16 @@ export function columnId(prefix: string, dayIndex: number): string {
 	return `${prefix}-col-${dayIndex}`;
 }
 
-export function rowId(prefix: string, hour: number): string {
-	return `${prefix}-row-${hour}`;
+export function rowId(prefix: string, minute: number): string {
+	return `${prefix}-row-${minute}`;
 }
 
 export function gridCellId(
 	prefix: string,
 	dayIndex: number,
-	hour: number,
+	minute: number,
 ): string {
-	return `${prefix}-cell-${dayIndex}-${hour}`;
+	return `${prefix}-cell-${dayIndex}-${minute}`;
 }
 
 /**

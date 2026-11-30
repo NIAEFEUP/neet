@@ -8,7 +8,7 @@ import type {
 
 /**
  * Corner radius of the selection, in px. Rows are 36px tall, so this is
- * comfortably round without reaching the 18px that would make a single hour a
+ * comfortably round without reaching the 18px that would make a single slot a
  * pill. Paired with `corner-shape: squircle` on the cell.
  */
 const CELL_RADIUS_PX = 12;
@@ -22,6 +22,8 @@ export interface TimeGridStateOptions {
 	getDays: () => Date[];
 	/** The brush the guest is painting with right now. */
 	getMode: () => CellMode;
+	/** The distance between two row starts, in minutes. */
+	getSlotMinutes: () => number;
 }
 
 /**
@@ -32,7 +34,7 @@ export interface TimeGridStateOptions {
  * release. Whether that change paints or erases is decided by the rectangle
  * itself: if every cell in it already carries the active brush the drag erases,
  * and if even one cell differs it paints the whole block with the brush. Starting
- * inside a painted region and sweeping outward therefore adds the new hours
+ * inside a painted region and sweeping outward therefore adds the new slots
  * instead of deleting the old ones. Drags with no movement commit a single cell,
  * which is what makes a tap work.
  *
@@ -55,12 +57,14 @@ export class TimeGridState {
 	private setSelected: (selected: SelectedCells) => void;
 	private getDays: () => Date[];
 	private getMode: () => CellMode;
+	private getSlotMinutes: () => number;
 
 	constructor(options: TimeGridStateOptions) {
 		this.getSelected = options.getSelected;
 		this.setSelected = options.setSelected;
 		this.getDays = options.getDays;
 		this.getMode = options.getMode;
+		this.getSlotMinutes = options.getSlotMinutes;
 	}
 
 	get days(): Date[] {
@@ -78,7 +82,12 @@ export class TimeGridState {
 
 	selectionRect = $derived.by(() => {
 		if (!this.dragStartCell || !this.dragEndCell) return null;
-		return getCellsInRect(this.dragStartCell, this.dragEndCell, this.days);
+		return getCellsInRect(
+			this.dragStartCell,
+			this.dragEndCell,
+			this.days,
+			this.getSlotMinutes(),
+		);
 	});
 
 	private selectionSet = $derived(new Set(this.selectionRect ?? []));
@@ -102,43 +111,43 @@ export class TimeGridState {
 		this.setSelected(cells);
 	}
 
-	private keyFor(dayIndex: number, hour: number): string | null {
+	private keyFor(dayIndex: number, minute: number): string | null {
 		const day = this.days[dayIndex];
-		return day ? cellKey(day, hour) : null;
+		return day ? cellKey(day, minute) : null;
 	}
 
-	getCellMode(dayIndex: number, hour: number): CellMode | null {
-		const key = this.keyFor(dayIndex, hour);
+	getCellMode(dayIndex: number, minute: number): CellMode | null {
+		const key = this.keyFor(dayIndex, minute);
 		return key ? (this.selectedCells[key] ?? null) : null;
 	}
 
-	isSelected(dayIndex: number, hour: number): boolean {
-		return this.getCellMode(dayIndex, hour) !== null;
+	isSelected(dayIndex: number, minute: number): boolean {
+		return this.getCellMode(dayIndex, minute) !== null;
 	}
 
-	isInDragSelection(dayIndex: number, hour: number): boolean {
-		const key = this.keyFor(dayIndex, hour);
+	isInDragSelection(dayIndex: number, minute: number): boolean {
+		const key = this.keyFor(dayIndex, minute);
 		return key ? this.selectionSet.has(key) : false;
 	}
 
-	isPressing(dayIndex: number, hour: number): boolean {
+	isPressing(dayIndex: number, minute: number): boolean {
 		return (
 			this.pressingCell?.dayIndex === dayIndex &&
-			this.pressingCell?.hour === hour
+			this.pressingCell?.minute === minute
 		);
 	}
 
-	getCellVisualState(dayIndex: number, hour: number): CellVisualState {
-		if (this.isInDragSelection(dayIndex, hour)) {
+	getCellVisualState(dayIndex: number, minute: number): CellVisualState {
+		if (this.isInDragSelection(dayIndex, minute)) {
 			if (!this.paintMode) return "active-clearing";
 			return this.getMode() === "yes" ? "active-yes" : "active-maybe";
 		}
 
-		if (this.isPressing(dayIndex, hour)) {
+		if (this.isPressing(dayIndex, minute)) {
 			return "pressing";
 		}
 
-		const mode = this.getCellMode(dayIndex, hour);
+		const mode = this.getCellMode(dayIndex, minute);
 		if (mode) return mode;
 
 		return "idle";
@@ -153,9 +162,10 @@ export class TimeGridState {
 	 * pointer rounds off on its own and a run breaks into a stack of pills
 	 * instead of one shape with a lighter section where the erase is happening.
 	 */
-	private isVisuallyFilled(dayIndex: number, hour: number): boolean {
+	private isVisuallyFilled(dayIndex: number, minute: number): boolean {
 		return (
-			this.isSelected(dayIndex, hour) || this.isInDragSelection(dayIndex, hour)
+			this.isSelected(dayIndex, minute) ||
+			this.isInDragSelection(dayIndex, minute)
 		);
 	}
 
@@ -163,16 +173,17 @@ export class TimeGridState {
 	 * A CSS `border-radius` value for a cell, as corner radii in TL TR BR BL order.
 	 *
 	 * Rounding belongs to the region, not to the cell: a corner is only rounded
-	 * when the hour above or below it is not filled, so a run of hours fuses into
+	 * when the slot above or below it is not filled, so a run of slots fuses into
 	 * one shape.
 	 *
 	 * Horizontally, nothing merges. Each day is its own shape — a selection
 	 * running across midnight is two blocks, not one — which is also what
 	 * separates the columns, now that the grid has no vertical rules.
 	 */
-	getCellRadius(dayIndex: number, hour: number): string {
-		const up = this.isVisuallyFilled(dayIndex, hour - 1);
-		const down = this.isVisuallyFilled(dayIndex, hour + 1);
+	getCellRadius(dayIndex: number, minute: number): string {
+		const step = this.getSlotMinutes();
+		const up = this.isVisuallyFilled(dayIndex, minute - step);
+		const down = this.isVisuallyFilled(dayIndex, minute + step);
 
 		const top = up ? 0 : CELL_RADIUS_PX;
 		const bottom = down ? 0 : CELL_RADIUS_PX;

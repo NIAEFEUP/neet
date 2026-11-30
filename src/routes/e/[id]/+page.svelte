@@ -12,8 +12,9 @@ import { page } from "$app/state";
 import type { CellMode, PublicResponse, SelectedCells, SlotBlock } from "$lib";
 import {
 	AvailabilityResponses,
+	MINUTES_PER_DAY,
 	normalizeDays,
-	parseHour,
+	parseTime,
 	TimeGrid,
 } from "$lib";
 import { Button } from "$lib/components/ui/button";
@@ -53,8 +54,8 @@ const headerTitleClass = $derived(
 const headerMutedClass = $derived(
 	headerIsLight ? "text-foreground/70" : "text-background/70",
 );
-const startHour = $derived(parseHour(data.event.startTime) ?? 0);
-const endHour = $derived(parseHour(data.event.endTime) ?? 24);
+const startMinute = $derived(parseTime(data.event.startTime) ?? 0);
+const endMinute = $derived(parseTime(data.event.endTime) ?? MINUTES_PER_DAY);
 const isolatedResponse = $derived(
 	activeSlotBlock
 		? null
@@ -504,8 +505,8 @@ onMount(() => {
 				<div class="mt-6">
 					<AvailabilityResponses
 						{dates}
-						{startHour}
-						{endHour}
+						{startMinute}
+						{endMinute}
 						responses={data.responses}
 						counts={data.heat}
 						activeId={activeSlotBlock ? null : hoveredResponseId}
@@ -645,8 +646,8 @@ onMount(() => {
 						<div class="-mx-4 mt-4">
 							<TimeGrid
 								{dates}
-								{startHour}
-								{endHour}
+								{startMinute}
+								{endMinute}
 								mode={brush}
 								bind:selected
 								onchange={markDirty}

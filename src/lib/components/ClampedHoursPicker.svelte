@@ -2,12 +2,14 @@
 import { Button } from "$lib/components/ui/button";
 import { hapticTap, hapticTick } from "$lib/haptics";
 import { cn } from "$lib/utils.js";
-import { DEFAULT_TIME_WINDOW } from "../time-window";
-import { formatHour } from "./time-grid/date-utils";
+import { DEFAULT_TIME_WINDOW, SLOT_MINUTES } from "../time-window";
+import { formatTime, MINUTES_PER_DAY } from "./time-grid/date-utils";
 
 interface Props {
-	/** `[start, end]` hour boundaries, 24h. The end hour is exclusive. */
+	/** `[start, end]` boundaries in minutes since midnight. The end is exclusive. */
 	value?: number[];
+	/** Snap step for both edges, in minutes. */
+	stepMinutes?: number;
 	showHeader?: boolean;
 	/** Set false for a comparison copy that should not submit its own fields. */
 	submit?: boolean;
@@ -16,12 +18,13 @@ interface Props {
 
 let {
 	value = $bindable([...DEFAULT_TIME_WINDOW]),
+	stepMinutes = SLOT_MINUTES,
 	showHeader = true,
 	submit = true,
 	class: className,
 }: Props = $props();
 
-const MAX_HOUR = 24;
+const MAX_MINUTE = MINUTES_PER_DAY;
 const TRACK_INSET = 6;
 const EDGE_PX = 30;
 /** Below this width the block splits into two halves: resize start / resize end. */
@@ -32,28 +35,33 @@ const MOVE_PINCH_WIDTH = 64;
 const MOVE_PINCH_DEPTH = 2;
 
 /**
- * Asymptotic visual overshoot, in hours. The preview approaches these limits
+ * Asymptotic visual overshoot, in minutes. The preview approaches these limits
  * but never reaches them, so a drag never hits a hard wall.
  */
-const MOVE_RUBBER_BAND = 0.6;
-const RESIZE_RUBBER_BAND = 0.8;
-/** How far a 1h window can visibly compress while the committed min stays 1h. */
-const INNER_RUBBER_BAND = 0.5;
+const MOVE_RUBBER_BAND = 36;
+const RESIZE_RUBBER_BAND = 48;
 /** Initial fraction of the pointer's overshoot that the preview follows. */
 const RUBBER_BAND_FACTOR = 0.55;
 
+/** The picker's own snap step, clamped to a whole number of minutes. */
+let step = $derived(
+	Math.min(MAX_MINUTE, Math.max(1, Math.trunc(stepMinutes) || 60)),
+);
+/** How far a one-slot window can visibly compress while the committed min stays one slot. */
+let innerRubberBand = $derived(step / 2);
+
 let start = $derived(value[0] ?? 0);
-let end = $derived(value[1] ?? MAX_HOUR);
-let isWholeDay = $derived(start <= 0 && end >= MAX_HOUR);
+let end = $derived(value[1] ?? MAX_MINUTE);
+let isWholeDay = $derived(start <= 0 && end >= MAX_MINUTE);
 let isDefaultWindow = $derived(
 	start === DEFAULT_TIME_WINDOW[0] && end === DEFAULT_TIME_WINDOW[1],
 );
 
 /**
- * The block follows the pointer at a fractional hour while a drag is in
- * flight, then settles onto the nearest whole hour on release. The committed
- * value stays on whole hours, so the labels and the form never show a time the
- * event model cannot represent.
+ * The block follows the pointer at a fractional minute while a drag is in
+ * flight, then settles onto the nearest step on release. The committed value
+ * stays on whole steps, so the labels and the form never show a time the event
+ * model cannot represent.
  */
 type Preview = { start: number; end: number };
 let preview = $state<Preview | null>(null);
@@ -62,9 +70,9 @@ let shownStart = $derived(preview?.start ?? start);
 let shownEnd = $derived(preview?.end ?? end);
 let shownDuration = $derived(shownEnd - shownStart);
 let shownIsWholeDay = $derived(
-	shownStart <= 0.001 && shownEnd >= MAX_HOUR - 0.001,
+	shownStart <= 0.001 && shownEnd >= MAX_MINUTE - 0.001,
 );
-let isTightWindow = $derived(shownDuration <= 2);
+let isTightWindow = $derived(shownDuration <= step * 2);
 
 let trackEl = $state<HTMLElement | null>(null);
 let blockEl = $state<HTMLElement | null>(null);
@@ -83,8 +91,8 @@ function blockAttachment(node: HTMLElement) {
 	};
 }
 
-function clamp(hour: number, min: number, max: number) {
-	return Math.min(max, Math.max(min, hour));
+function clamp(value: number, min: number, max: number) {
+	return Math.min(max, Math.max(min, value));
 }
 
 /**
@@ -112,8 +120,16 @@ function rubberBandClamp(
 }
 
 function setWindow(nextStart: number, nextEnd: number, withHaptic = false) {
-	const safeStart = clamp(Math.round(nextStart), 0, MAX_HOUR - 1);
-	const safeEnd = clamp(Math.round(nextEnd), safeStart + 1, MAX_HOUR);
+	const safeStart = clamp(
+		Math.round(nextStart / step) * step,
+		0,
+		MAX_MINUTE - step,
+	);
+	const safeEnd = clamp(
+		Math.round(nextEnd / step) * step,
+		safeStart + step,
+		MAX_MINUTE,
+	);
 
 	if (safeStart !== start || safeEnd !== end) {
 		value = [safeStart, safeEnd];
@@ -122,10 +138,10 @@ function setWindow(nextStart: number, nextEnd: number, withHaptic = false) {
 }
 
 let blockLeft = $derived(
-	`calc(${TRACK_INSET}px + (100% - ${TRACK_INSET * 2}px) * ${shownStart / MAX_HOUR})`,
+	`calc(${TRACK_INSET}px + (100% - ${TRACK_INSET * 2}px) * ${shownStart / MAX_MINUTE})`,
 );
 let blockWidth = $derived(
-	`calc((100% - ${TRACK_INSET * 2}px) * ${shownDuration / MAX_HOUR})`,
+	`calc((100% - ${TRACK_INSET * 2}px) * ${shownDuration / MAX_MINUTE})`,
 );
 /**
  * The rail follows the pill's full overshoot so the pill keeps its resting
@@ -133,10 +149,10 @@ let blockWidth = $derived(
  * pill, so it also eases to a stop instead of hitting a wall.
  */
 let railLeft = $derived(
-	`calc(0px - (100% - ${TRACK_INSET * 2}px) * ${Math.max(0, -shownStart) / MAX_HOUR})`,
+	`calc(0px - (100% - ${TRACK_INSET * 2}px) * ${Math.max(0, -shownStart) / MAX_MINUTE})`,
 );
 let railRight = $derived(
-	`calc(0px - (100% - ${TRACK_INSET * 2}px) * ${Math.max(0, shownEnd - MAX_HOUR) / MAX_HOUR})`,
+	`calc(0px - (100% - ${TRACK_INSET * 2}px) * ${Math.max(0, shownEnd - MAX_MINUTE) / MAX_MINUTE})`,
 );
 
 type Mode = "move" | "start" | "end";
@@ -146,8 +162,8 @@ type Drag = {
 	mode: Mode;
 	startX: number;
 	startY: number;
-	startHour: number;
-	endHour: number;
+	startMinute: number;
+	endMinute: number;
 	usableWidth: number;
 	moved: boolean;
 };
@@ -190,24 +206,24 @@ let dragResistance = $derived.by(() => {
 	let limit = 1;
 
 	if (current.mode === "move") {
-		const maxStart = MAX_HOUR - (current.endHour - current.startHour);
+		const maxStart = MAX_MINUTE - (current.endMinute - current.startMinute);
 		overshoot = Math.max(
 			0,
 			-shownStart,
 			shownStart - maxStart,
-			shownEnd - MAX_HOUR,
+			shownEnd - MAX_MINUTE,
 		);
 		limit = MOVE_RUBBER_BAND;
 	} else if (current.mode === "start") {
 		const outer = Math.max(0, -shownStart);
-		const inner = Math.max(0, shownStart - (current.endHour - 1));
+		const inner = Math.max(0, shownStart - (current.endMinute - step));
 		overshoot = Math.max(outer, inner);
-		limit = outer > 0 ? RESIZE_RUBBER_BAND : INNER_RUBBER_BAND;
+		limit = outer > 0 ? RESIZE_RUBBER_BAND : innerRubberBand;
 	} else {
-		const outer = Math.max(0, shownEnd - MAX_HOUR);
-		const inner = Math.max(0, current.startHour + 1 - shownEnd);
+		const outer = Math.max(0, shownEnd - MAX_MINUTE);
+		const inner = Math.max(0, current.startMinute + step - shownEnd);
 		overshoot = Math.max(outer, inner);
-		limit = outer > 0 ? RESIZE_RUBBER_BAND : INNER_RUBBER_BAND;
+		limit = outer > 0 ? RESIZE_RUBBER_BAND : innerRubberBand;
 	}
 
 	return clamp(overshoot / limit, 0, 1);
@@ -225,7 +241,7 @@ function usableWidth() {
 	return Math.max(0, track.getBoundingClientRect().width - TRACK_INSET * 2);
 }
 
-function hourAt(clientX: number) {
+function minuteAt(clientX: number) {
 	const track = trackEl;
 	if (!track) return start;
 
@@ -234,7 +250,11 @@ function hourAt(clientX: number) {
 	if (usable <= 0) return start;
 
 	const x = clientX - rect.left - TRACK_INSET;
-	return clamp(Math.round((x / usable) * MAX_HOUR), 0, MAX_HOUR);
+	return clamp(
+		Math.round(((x / usable) * MAX_MINUTE) / step) * step,
+		0,
+		MAX_MINUTE,
+	);
 }
 
 function beginBlockDrag(event: PointerEvent) {
@@ -281,8 +301,8 @@ function beginBlockDrag(event: PointerEvent) {
 		mode,
 		startX: event.clientX,
 		startY: event.clientY,
-		startHour: start,
-		endHour: end,
+		startMinute: start,
+		endMinute: end,
 		usableWidth: width,
 		moved: false,
 	};
@@ -321,28 +341,28 @@ function moveBlockDrag(event: PointerEvent) {
 		current.moved = true;
 	}
 
-	const deltaHours = (deltaX / current.usableWidth) * MAX_HOUR;
+	const deltaMinutes = (deltaX / current.usableWidth) * MAX_MINUTE;
 
 	if (current.mode === "move") {
-		const width = current.endHour - current.startHour;
+		const width = current.endMinute - current.startMinute;
 
 		// A full-day window cannot move, but dragging it should still stretch
 		// against the day boundary instead of doing nothing.
-		if (width >= MAX_HOUR) {
-			const stretch = rubberBand(Math.abs(deltaHours), MOVE_RUBBER_BAND);
+		if (width >= MAX_MINUTE) {
+			const stretch = rubberBand(Math.abs(deltaMinutes), MOVE_RUBBER_BAND);
 
 			preview =
-				deltaHours < 0
-					? { start: -stretch, end: MAX_HOUR }
-					: { start: 0, end: MAX_HOUR + stretch };
+				deltaMinutes < 0
+					? { start: -stretch, end: MAX_MINUTE }
+					: { start: 0, end: MAX_MINUTE + stretch };
 			return;
 		}
 
-		const rawStart = current.startHour + deltaHours;
+		const rawStart = current.startMinute + deltaMinutes;
 		const shown = rubberBandClamp(
 			rawStart,
 			0,
-			MAX_HOUR - width,
+			MAX_MINUTE - width,
 			MOVE_RUBBER_BAND,
 		);
 
@@ -350,37 +370,49 @@ function moveBlockDrag(event: PointerEvent) {
 
 		// Keep the window's length while it is clamped: clamping the rounded
 		// start and adding the original width avoids shrinking it against an edge.
-		const nextStart = clamp(Math.round(rawStart), 0, MAX_HOUR - width);
+		const nextStart = clamp(
+			Math.round(rawStart / step) * step,
+			0,
+			MAX_MINUTE - width,
+		);
 		setWindow(nextStart, nextStart + width, true);
 	} else if (current.mode === "start") {
-		const rawStart = current.startHour + deltaHours;
-		const maxStart = current.endHour - 1;
+		const rawStart = current.startMinute + deltaMinutes;
+		const maxStart = current.endMinute - step;
 		let shown = rawStart;
 
 		if (rawStart < 0) {
 			shown = -rubberBand(-rawStart, RESIZE_RUBBER_BAND);
 		} else if (rawStart > maxStart) {
-			shown = maxStart + rubberBand(rawStart - maxStart, INNER_RUBBER_BAND);
+			shown = maxStart + rubberBand(rawStart - maxStart, innerRubberBand);
 		}
 
-		preview = { start: shown, end: current.endHour };
+		preview = { start: shown, end: current.endMinute };
 		// Keep the opposite edge fixed: an overdragged start must not push the
 		// committed end forward and turn the gesture into a range shift.
-		setWindow(Math.min(rawStart, current.endHour - 1), current.endHour, true);
+		setWindow(
+			Math.min(rawStart, current.endMinute - step),
+			current.endMinute,
+			true,
+		);
 	} else {
-		const rawEnd = current.endHour + deltaHours;
-		const minEnd = current.startHour + 1;
+		const rawEnd = current.endMinute + deltaMinutes;
+		const minEnd = current.startMinute + step;
 		let shown = rawEnd;
 
-		if (rawEnd > MAX_HOUR) {
-			shown = MAX_HOUR + rubberBand(rawEnd - MAX_HOUR, RESIZE_RUBBER_BAND);
+		if (rawEnd > MAX_MINUTE) {
+			shown = MAX_MINUTE + rubberBand(rawEnd - MAX_MINUTE, RESIZE_RUBBER_BAND);
 		} else if (rawEnd < minEnd) {
-			shown = minEnd - rubberBand(minEnd - rawEnd, INNER_RUBBER_BAND);
+			shown = minEnd - rubberBand(minEnd - rawEnd, innerRubberBand);
 		}
 
-		preview = { start: current.startHour, end: shown };
+		preview = { start: current.startMinute, end: shown };
 		// Same for the end edge: clamp against the start instead of moving it.
-		setWindow(current.startHour, Math.max(rawEnd, current.startHour + 1), true);
+		setWindow(
+			current.startMinute,
+			Math.max(rawEnd, current.startMinute + step),
+			true,
+		);
 	}
 }
 
@@ -411,22 +443,22 @@ function handleTrackPointerDown(event: PointerEvent) {
 	// A press that slides off the rail is still a click-jump, not a selection.
 	event.preventDefault();
 
-	const hour = hourAt(event.clientX);
+	const minute = minuteAt(event.clientX);
 	const midpoint = (start + end) / 2;
 
-	if (hour < midpoint) {
-		setWindow(Math.min(hour, end - 1), end, true);
+	if (minute < midpoint) {
+		setWindow(Math.min(minute, end - step), end, true);
 	} else {
-		setWindow(start, Math.max(hour, start + 1), true);
+		setWindow(start, Math.max(minute, start + step), true);
 	}
 }
 
 function moveStart(to: number) {
-	setWindow(clamp(to, 0, end - 1), end);
+	setWindow(clamp(to, 0, end - step), end);
 }
 
 function moveEnd(to: number) {
-	setWindow(start, clamp(to, start + 1, MAX_HOUR));
+	setWindow(start, clamp(to, start + step, MAX_MINUTE));
 }
 
 function handleGripKeyDown(event: KeyboardEvent, edge: "start" | "end") {
@@ -442,16 +474,17 @@ function handleGripKeyDown(event: KeyboardEvent, edge: "start" | "end") {
 
 	event.preventDefault();
 
-	const step = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : -1;
+	const direction =
+		event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : -1;
 
 	if (edge === "start") {
 		if (event.key === "Home") moveStart(0);
-		else if (event.key === "End") moveStart(end - 1);
-		else moveStart(start + step);
+		else if (event.key === "End") moveStart(end - step);
+		else moveStart(start + direction * step);
 	} else {
-		if (event.key === "Home") moveEnd(start + 1);
-		else if (event.key === "End") moveEnd(MAX_HOUR);
-		else moveEnd(end + step);
+		if (event.key === "Home") moveEnd(start + step);
+		else if (event.key === "End") moveEnd(MAX_MINUTE);
+		else moveEnd(end + direction * step);
 	}
 }
 
@@ -468,7 +501,7 @@ function reset() {
 			<p class="text-sm font-medium">Daily hours</p>
 			<div class="flex items-center gap-2.5">
 				<span class="tabular-nums text-sm font-medium text-foreground">
-					{formatHour(start)} – {formatHour(end)}
+					{formatTime(start)} – {formatTime(end)}
 				</span>
 				<Button
 					type="button"
@@ -576,13 +609,13 @@ function reset() {
 					class="pointer-events-none block-label absolute inset-y-0 left-4 flex items-center text-[11px] font-medium tabular-nums transition-opacity duration-150"
 					aria-hidden="true"
 				>
-					{formatHour(start)}
+					{formatTime(start)}
 				</span>
 				<span
 					class="pointer-events-none block-label absolute inset-y-0 right-4 flex items-center text-[11px] font-medium tabular-nums transition-opacity duration-150"
 					aria-hidden="true"
 				>
-					{formatHour(end)}
+					{formatTime(end)}
 				</span>
 			{/if}
 
@@ -596,9 +629,9 @@ function reset() {
 				aria-label="Daily start time"
 				aria-orientation="horizontal"
 				aria-valuemin={0}
-				aria-valuemax={end - 1}
+				aria-valuemax={end - step}
 				aria-valuenow={start}
-				aria-valuetext={formatHour(start)}
+				aria-valuetext={formatTime(start)}
 				onkeydown={(event) => handleGripKeyDown(event, "start")}
 			></span>
 			<span
@@ -608,10 +641,10 @@ function reset() {
 				tabindex="0"
 				aria-label="Daily end time"
 				aria-orientation="horizontal"
-				aria-valuemin={start + 1}
-				aria-valuemax={MAX_HOUR}
+				aria-valuemin={start + step}
+				aria-valuemax={MAX_MINUTE}
 				aria-valuenow={end}
-				aria-valuetext={formatHour(end)}
+				aria-valuetext={formatTime(end)}
 				onkeydown={(event) => handleGripKeyDown(event, "end")}
 			></span>
 		</div>
@@ -630,12 +663,12 @@ function reset() {
 		<input
 			type="hidden"
 			name="startTime"
-			value={isWholeDay ? "" : formatHour(start)}
+			value={isWholeDay ? "" : formatTime(start)}
 		/>
 		<input
 			type="hidden"
 			name="endTime"
-			value={isWholeDay ? "" : formatHour(end)}
+			value={isWholeDay ? "" : formatTime(end)}
 		/>
 	{/if}
 </div>

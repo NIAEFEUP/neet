@@ -9,9 +9,9 @@ interface AvailabilitySignature {
 function buildSignature(
 	responses: PublicResponse[],
 	day: Date,
-	hour: number,
+	minute: number,
 ): AvailabilitySignature {
-	const key = cellKey(day, hour);
+	const key = cellKey(day, minute);
 	const yes: string[] = [];
 	const maybe: string[] = [];
 
@@ -31,22 +31,23 @@ function buildSignature(
 }
 
 /**
- * One selectable block per hour. Inspection is hour-granular, so consecutive
- * hours with identical answers deliberately stay separate instead of merging
+ * One selectable block per slot. Inspection is slot-granular, so consecutive
+ * slots with identical answers deliberately stay separate instead of merging
  * into a single longer range.
  */
 export function computeSlotBlocks(
 	responses: PublicResponse[],
 	days: Date[],
-	hours: number[],
+	slots: number[],
+	slotMinutes: number,
 ): SlotBlock[] {
 	const blocks: SlotBlock[] = [];
 
 	for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
 		const day = days[dayIndex];
 
-		for (const hour of hours) {
-			const signature = buildSignature(responses, day, hour);
+		for (const minute of slots) {
+			const signature = buildSignature(responses, day, minute);
 			if (signature.yes.length === 0 && signature.maybe.length === 0) {
 				continue;
 			}
@@ -54,9 +55,9 @@ export function computeSlotBlocks(
 			blocks.push({
 				dayIndex,
 				day,
-				startHour: hour,
-				endHour: hour + 1,
-				key: `${dayIndex}:${hour}`,
+				startMinute: minute,
+				endMinute: minute + slotMinutes,
+				key: `${dayIndex}:${minute}`,
 				yesIds: signature.yes,
 				maybeIds: signature.maybe,
 			});
@@ -67,19 +68,19 @@ export function computeSlotBlocks(
 }
 
 /**
- * Finds the hour that contains the given cell. Returns `null` for empty cells.
+ * Finds the slot that contains the given cell. Returns `null` for empty cells.
  */
 export function findSlotBlock(
 	blocks: SlotBlock[],
 	dayIndex: number,
-	hour: number,
+	minute: number,
 ): SlotBlock | null {
 	return (
 		blocks.find(
 			(block) =>
 				block.dayIndex === dayIndex &&
-				block.startHour <= hour &&
-				block.endHour > hour,
+				block.startMinute <= minute &&
+				block.endMinute > minute,
 		) ?? null
 	);
 }
