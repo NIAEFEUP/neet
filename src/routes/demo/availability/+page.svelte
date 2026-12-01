@@ -6,8 +6,9 @@ import { TimeGrid } from "$lib";
 interface Scenario {
 	label: string;
 	days: number;
-	startHour: number;
-	endHour: number;
+	startMinute: number;
+	endMinute: number;
+	slotMinutes: number;
 }
 
 const modeLabel: Record<CellMode, string> = {
@@ -15,16 +16,36 @@ const modeLabel: Record<CellMode, string> = {
 	maybe: "If need be",
 };
 
-/** Ranges that exercise paging, the hour bounds, and the scroll container. */
+/** Ranges that exercise paging, the daily bounds, and the scroll container. */
 const scenarios: Record<string, Scenario> = {
-	week: { label: "One week · 08–19", days: 7, startHour: 8, endHour: 19 },
+	week: {
+		label: "One week · 08–19",
+		days: 7,
+		startMinute: 8 * 60,
+		endMinute: 19 * 60,
+		slotMinutes: 60,
+	},
 	fortnight: {
 		label: "Two weeks · 08–19",
 		days: 14,
-		startHour: 8,
-		endHour: 19,
+		startMinute: 8 * 60,
+		endMinute: 19 * 60,
+		slotMinutes: 60,
 	},
-	fullday: { label: "Two days · 24h", days: 2, startHour: 0, endHour: 24 },
+	halfHour: {
+		label: "One week · 08–12 · 30 min",
+		days: 7,
+		startMinute: 8 * 60,
+		endMinute: 12 * 60,
+		slotMinutes: 30,
+	},
+	fullday: {
+		label: "Two days · 24h",
+		days: 2,
+		startMinute: 0,
+		endMinute: 24 * 60,
+		slotMinutes: 60,
+	},
 };
 
 let scenarioKey = $state("week");
@@ -135,8 +156,9 @@ const selectedEntries = $derived(
 	<div class="flex justify-center py-8 sm:py-10">
 		<TimeGrid
 			{dates}
-			startHour={scenario.startHour}
-			endHour={scenario.endHour}
+			startMinute={scenario.startMinute}
+			endMinute={scenario.endMinute}
+			slotMinutes={scenario.slotMinutes}
 			mode={brush}
 			bind:selected
 			label="Availability demo"

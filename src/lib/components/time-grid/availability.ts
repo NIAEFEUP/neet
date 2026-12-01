@@ -1,4 +1,5 @@
 import { Temporal } from "temporal-polyfill";
+import { MINUTES_PER_DAY } from "./date-utils";
 import { cellKey, parseCellKey } from "./grid-utils";
 import type { CellMode, SelectedCells } from "./types";
 
@@ -42,31 +43,38 @@ export function statusToMode(status: string): CellMode | null {
 
 function instantAt(
 	date: string,
-	hour: number,
+	minute: number,
 	timeZone: string,
 ): Temporal.Instant {
 	const plainDate = Temporal.PlainDate.from(date).add({
-		days: Math.floor(hour / 24),
+		days: Math.floor(minute / MINUTES_PER_DAY),
 	});
+	const minuteOfDay = minute % MINUTES_PER_DAY;
 
 	return plainDate
 		.toZonedDateTime({
 			timeZone,
-			plainTime: Temporal.PlainTime.from({ hour: hour % 24 }),
+			plainTime: Temporal.PlainTime.from({
+				hour: Math.floor(minuteOfDay / 60),
+				minute: minuteOfDay % 60,
+			}),
 		})
 		.toInstant();
 }
 
 /**
- * Collapses the per-hour cells into the contiguous ranges the database stores,
+ * Collapses the per-slot cells into the contiguous ranges the database stores,
  * in the event's timezone. Two modes are never merged into one range, and a
  * run that crosses midnight becomes two ranges because the date changes.
  */
 export function selectedToAvailability(
 	selected: SelectedCells,
 	timeZone: string,
+	slotMinutes: number,
 ): AvailabilityBlock[] {
-	// Group hour numbers by day and mode first, so grouping consecutive hours is
+	const step = Math.max(1, slotMinutes);
+
+	// Group slot starts by day and mode first, so grouping consecutive slots is
 	// a simple scan.
 	const days = new Map<string, Map<CellMode, number[]>>();
 
@@ -80,38 +88,38 @@ export function selectedToAvailability(
 			days.set(parsed.date, byMode);
 		}
 
-		const hours = byMode.get(mode) ?? [];
-		hours.push(parsed.hour);
-		byMode.set(mode, hours);
+		const minutes = byMode.get(mode) ?? [];
+		minutes.push(parsed.minute);
+		byMode.set(mode, minutes);
 	}
 
 	const blocks: AvailabilityBlock[] = [];
 
 	for (const [date, byMode] of days) {
-		for (const [mode, hours] of byMode) {
-			const unique = [...new Set(hours)].sort((a, b) => a - b);
+		for (const [mode, minutes] of byMode) {
+			const unique = [...new Set(minutes)].sort((a, b) => a - b);
 			let start = unique[0];
 			let previous = unique[0];
 
 			for (let i = 1; i < unique.length; i++) {
-				const hour = unique[i];
-				if (hour === previous + 1) {
-					previous = hour;
+				const minute = unique[i];
+				if (minute === previous + step) {
+					previous = minute;
 					continue;
 				}
 
 				blocks.push({
 					startTime: instantAt(date, start, timeZone),
-					endTime: instantAt(date, previous + 1, timeZone),
+					endTime: instantAt(date, previous + step, timeZone),
 					status: modeToStatus(mode),
 				});
-				start = hour;
-				previous = hour;
+				start = minute;
+				previous = minute;
 			}
 
 			blocks.push({
 				startTime: instantAt(date, start, timeZone),
-				endTime: instantAt(date, previous + 1, timeZone),
+				endTime: instantAt(date, previous + step, timeZone),
 				status: modeToStatus(mode),
 			});
 		}
@@ -121,15 +129,17 @@ export function selectedToAvailability(
 }
 
 /**
- * Expands stored ranges back into editable hour cells. Walks absolute hours so
+ * Expands stored ranges back into editable slot cells. Walks absolute time so
  * a range that crosses midnight (or a DST boundary) still lands on the wall
  * clock the grid shows.
  */
 export function availabilityToSelected(
 	blocks: StoredAvailabilityBlock[],
 	timeZone: string,
+	slotMinutes: number,
 ): SelectedCells {
 	const selected: SelectedCells = {};
+	const step = Math.max(1, slotMinutes);
 
 	for (const block of blocks) {
 		const mode = statusToMode(block.status);
@@ -139,8 +149,13 @@ export function availabilityToSelected(
 		const end = block.endTime.toZonedDateTimeISO(timeZone);
 
 		while (Temporal.ZonedDateTime.compare(cursor, end) < 0) {
-			selected[cellKey(cursor.toPlainDate().toString(), cursor.hour)] = mode;
-			cursor = cursor.add({ hours: 1 });
+			selected[
+				cellKey(
+					cursor.toPlainDate().toString(),
+					cursor.hour * 60 + cursor.minute,
+				)
+			] = mode;
+			cursor = cursor.add({ minutes: step });
 		}
 	}
 
@@ -175,16 +190,19 @@ export function parseSelectedCells(
 }
 
 /**
- * Rejects cells that fall outside the event's dates or daily hour bounds, so a
- * tampered form cannot write availability for a day the organizer never offered.
+ * Rejects cells that fall outside the event's dates, daily bounds or slot grid,
+ * so a tampered form cannot write availability for a day or time the organizer
+ * never offered.
  */
 export function validateSelectedCells(
 	selected: SelectedCells,
 	dates: string[],
-	startHour: number,
-	endHour: number,
+	startMinute: number,
+	endMinute: number,
+	slotMinutes: number,
 ): string | null {
 	const allowedDates = new Set(dates);
+	const step = Math.max(1, slotMinutes);
 
 	for (const key of Object.keys(selected)) {
 		const parsed = parseCellKey(key);
@@ -192,8 +210,11 @@ export function validateSelectedCells(
 		if (!allowedDates.has(parsed.date)) {
 			return "That selection includes a day this event does not cover.";
 		}
-		if (parsed.hour < startHour || parsed.hour >= endHour) {
-			return "That selection includes an hour outside the event's daily hours.";
+		if (parsed.minute < startMinute || parsed.minute >= endMinute) {
+			return "That selection includes a time outside the event's daily hours.";
+		}
+		if ((parsed.minute - startMinute) % step !== 0) {
+			return "That selection does not line up with the event's time slots.";
 		}
 	}
 

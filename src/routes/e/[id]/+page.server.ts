@@ -5,11 +5,12 @@ import {
 	selectedToAvailability,
 	validateSelectedCells,
 } from "$lib/components/time-grid/availability";
-import { hoursBetween, parseHour } from "$lib/components/time-grid/date-utils";
+import { parseTime } from "$lib/components/time-grid/date-utils";
 import type {
 	HeatmapCounts,
 	PublicResponse,
 } from "$lib/components/time-grid/types";
+import { SLOT_MINUTES } from "$lib/time-window";
 import { db } from "../../../prisma/db";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -46,6 +47,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 			selected: availabilityToSelected(
 				blocksByParticipant.get(row.id) ?? [],
 				event.timezone,
+				SLOT_MINUTES,
 			),
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name));
@@ -117,19 +119,25 @@ export const actions = {
 		}
 
 		const dates = event.proposedDates.map((date) => date.toString());
-		const hours = hoursBetween(
-			parseHour(event.startTime) ?? 0,
-			parseHour(event.endTime) ?? 24,
-		);
-		const startHour = hours[0];
-		const endHour = hours[hours.length - 1] + 1;
+		const startMinute = parseTime(event.startTime) ?? 0;
+		const endMinute = parseTime(event.endTime) ?? 24 * 60;
 
-		const invalid = validateSelectedCells(selected, dates, startHour, endHour);
+		const invalid = validateSelectedCells(
+			selected,
+			dates,
+			startMinute,
+			endMinute,
+			SLOT_MINUTES,
+		);
 		if (invalid) {
 			return fail(400, { message: invalid });
 		}
 
-		const blocks = selectedToAvailability(selected, event.timezone);
+		const blocks = selectedToAvailability(
+			selected,
+			event.timezone,
+			SLOT_MINUTES,
+		);
 		// Stored on the participant row so the responses list needs no join.
 		const name = user.name;
 

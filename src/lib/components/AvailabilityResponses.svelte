@@ -1,13 +1,16 @@
 <script lang="ts">
 import { Blobatar } from "@blobatar/svelte";
 import "blobatar/motion.css";
+import { SLOT_MINUTES } from "../time-window";
 import {
 	formatDayCompact,
 	formatDayLong,
 	formatDayRange,
-	formatHour,
-	hoursBetween,
+	formatTime,
+	formatTimeRange,
+	MINUTES_PER_DAY,
 	normalizeDays,
+	slotsBetween,
 } from "./time-grid/date-utils";
 import { cellKey, rowId } from "./time-grid/grid-utils";
 import { computeSlotBlocks, findSlotBlock } from "./time-grid/slot-blocks";
@@ -24,8 +27,12 @@ const DAYS_PER_PAGE = 7;
 interface Props {
 	/** The same day columns the editable grid uses. */
 	dates: DayInput[];
-	startHour?: number;
-	endHour?: number;
+	/** First row, in minutes since midnight, inclusive. */
+	startMinute?: number;
+	/** Last boundary, in minutes since midnight, exclusive. */
+	endMinute?: number;
+	/** Length of one row, in minutes. */
+	slotMinutes?: number;
 	/** Every public response for the event. */
 	responses: PublicResponse[];
 	/** Aggregated yes / if-need-be counts per cell. */
@@ -40,25 +47,26 @@ interface Props {
 	/** When non-empty, aggregate the heatmap from only these responses. */
 	selectedIds?: string[];
 	/**
-	 * When provided, the hour with this key is ringed as the hovered hour.
+	 * When provided, the slot with this key is ringed as the hovered slot.
 	 * Moving away from the grid clears it; it is not kept over the sidebar.
 	 */
 	hoveredBlockKey?: string | null;
 	/**
-	 * When provided, the hour with this key is pinned: a solid ring and a
-	 * compact time pill. Hover previews are ignored while an hour is pinned.
+	 * When provided, the slot with this key is pinned: a solid ring and a
+	 * compact time pill. Hover previews are ignored while a slot is pinned.
 	 */
 	selectedBlockKey?: string | null;
-	/** Called when the user hovers over an hour. */
+	/** Called when the user hovers over a slot. */
 	onBlockHover?: (block: SlotBlock | null) => void;
-	/** Called when the user clicks an hour. */
+	/** Called when the user clicks a slot. */
 	onBlockSelect?: (block: SlotBlock | null) => void;
 }
 
 let {
 	dates,
-	startHour = 0,
-	endHour = 24,
+	startMinute = 0,
+	endMinute = MINUTES_PER_DAY,
+	slotMinutes = SLOT_MINUTES,
 	responses,
 	counts,
 	label = "Everyone's availability",
@@ -73,9 +81,11 @@ let {
 const idPrefix = $props.id();
 
 let days = $derived(normalizeDays(dates));
-let hours = $derived(hoursBetween(startHour, endHour));
+let slots = $derived(slotsBetween(startMinute, endMinute, slotMinutes));
 
-let slotBlocks = $derived(computeSlotBlocks(responses, days, hours));
+let slotBlocks = $derived(
+	computeSlotBlocks(responses, days, slots, slotMinutes),
+);
 
 let page = $state(0);
 let pageCount = $derived(Math.max(1, Math.ceil(days.length / DAYS_PER_PAGE)));
@@ -189,8 +199,8 @@ function intensity(count: number, max: number): number {
 	return Math.min(0.92, 0.14 + 0.78 * (count / max));
 }
 
-function isFilled(day: Date, hour: number): boolean {
-	const key = cellKey(day, hour);
+function isFilled(day: Date, minute: number): boolean {
+	const key = cellKey(day, minute);
 	if (isolated) return !!isolated.selected[key];
 	const cell = activeCounts[key];
 	return !!cell && cell.yes + cell.maybe > 0;
@@ -200,11 +210,11 @@ function isFilled(day: Date, hour: number): boolean {
  * Rounding belongs to the run, not to the cell: a heat block fuses vertically
  * and only its top and bottom edges are rounded, exactly like a selection.
  */
-function cellRadius(day: Date, hour: number): string | undefined {
-	if (!isFilled(day, hour)) return undefined;
+function cellRadius(day: Date, minute: number): string | undefined {
+	if (!isFilled(day, minute)) return undefined;
 
-	const up = isFilled(day, hour - 1);
-	const down = isFilled(day, hour + 1);
+	const up = isFilled(day, minute - slotMinutes);
+	const down = isFilled(day, minute + slotMinutes);
 	const top = up ? 0 : 12;
 	const bottom = down ? 0 : 12;
 	return `${top}px ${top}px ${bottom}px ${bottom}px`;
@@ -252,8 +262,8 @@ function cellStyle(
 	return parts.join(" ");
 }
 
-function cellLabel(day: Date, hour: number, key: string): string {
-	const when = `${formatDayLong(day)}, ${formatHour(hour)}`;
+function cellLabel(day: Date, minute: number, key: string): string {
+	const when = `${formatDayLong(day)}, ${formatTimeRange(minute, slotMinutes)}`;
 
 	if (isolated) {
 		const mode = isolated.selected[key];
@@ -281,20 +291,24 @@ function goToPage(next: number) {
 	onBlockSelect?.(null);
 }
 
-function blockForCell(dayIndex: number, hour: number): SlotBlock | null {
-	return findSlotBlock(slotBlocks, dayIndex, hour);
+function blockForCell(dayIndex: number, minute: number): SlotBlock | null {
+	return findSlotBlock(slotBlocks, dayIndex, minute);
 }
 
-function isInActiveBlock(dayIndex: number, hour: number): boolean {
+function isInActiveBlock(dayIndex: number, minute: number): boolean {
 	return (
 		!!activeBlock &&
 		activeBlock.dayIndex === dayIndex &&
-		activeBlock.startHour <= hour &&
-		activeBlock.endHour > hour
+		activeBlock.startMinute <= minute &&
+		activeBlock.endMinute > minute
 	);
 }
 
-function handleCellEnter(event: PointerEvent, dayIndex: number, hour: number) {
+function handleCellEnter(
+	event: PointerEvent,
+	dayIndex: number,
+	minute: number,
+) {
 	// Touch has no hover: a tap pins the slot instead, so nothing should dim
 	// while a finger is only passing over the grid.
 	if (event.pointerType !== "mouse") return;
@@ -304,7 +318,7 @@ function handleCellEnter(event: PointerEvent, dayIndex: number, hour: number) {
 		return;
 	}
 
-	const block = blockForCell(dayIndex, hour);
+	const block = blockForCell(dayIndex, minute);
 	onBlockHover?.(block);
 
 	if (block) {
@@ -312,9 +326,9 @@ function handleCellEnter(event: PointerEvent, dayIndex: number, hour: number) {
 	}
 }
 
-function handleCellClick(dayIndex: number, hour: number) {
+function handleCellClick(dayIndex: number, minute: number) {
 	pointer = null;
-	onBlockSelect?.(blockForCell(dayIndex, hour));
+	onBlockSelect?.(blockForCell(dayIndex, minute));
 }
 
 function handleGridPointerMove(event: PointerEvent) {
@@ -339,13 +353,13 @@ function handleGridLeave() {
  * so the stroke lives inside the cell and can never change its size or the
  * grid's layout.
  */
-function blockEdgeStyle(dayIndex: number, hour: number): string | undefined {
+function blockEdgeStyle(dayIndex: number, minute: number): string | undefined {
 	const block = activeBlock;
 	if (
 		!block ||
 		block.dayIndex !== dayIndex ||
-		hour < block.startHour ||
-		hour >= block.endHour
+		minute < block.startMinute ||
+		minute >= block.endMinute
 	) {
 		return undefined;
 	}
@@ -357,10 +371,10 @@ function blockEdgeStyle(dayIndex: number, hour: number): string | undefined {
 		`inset -${width} 0 0 0 ${color}`,
 	];
 
-	if (hour === block.startHour) {
+	if (minute === block.startMinute) {
 		shadows.push(`inset 0 ${width} 0 0 ${color}`);
 	}
-	if (hour === block.endHour - 1) {
+	if (minute + slotMinutes === block.endMinute) {
 		shadows.push(`inset 0 -${width} 0 0 ${color}`);
 	}
 
@@ -430,7 +444,7 @@ function participantClass(active: boolean): string {
 	</div>
 
 
-	{#if visibleDays.length === 0 || hours.length === 0}
+	{#if visibleDays.length === 0 || slots.length === 0}
 		<p
 			class="rounded-xl border border-border border-dashed bg-muted/20 px-6 py-10 text-center text-muted-foreground text-sm"
 		>
@@ -460,7 +474,7 @@ function participantClass(active: boolean): string {
 				role="grid"
 				tabindex="-1"
 				aria-label={label}
-				aria-rowcount={hours.length + 1}
+				aria-rowcount={slots.length + 1}
 				aria-colcount={visibleDays.length + 1}
 				style="grid-template-columns: 44px repeat({visibleDays.length}, minmax(88px, 104px)); grid-auto-rows: 36px; column-gap: 2px;"
 				onpointermove={handleGridPointerMove}
@@ -472,26 +486,26 @@ function participantClass(active: boolean): string {
 					{idPrefix}
 				/>
 
-				{#each hours as currentHour (currentHour)}
+				{#each slots as currentMinute (currentMinute)}
 					<div role="row" class="contents">
 						<div
 							class="sticky left-0 z-10 flex items-center justify-end bg-white pr-2 text-[11px] text-[#b5b5b5] tabular-nums"
 							role="rowheader"
-							id={rowId(idPrefix, currentHour)}
+							id={rowId(idPrefix, currentMinute)}
 						>
-							{formatHour(currentHour)}
+							{formatTime(currentMinute)}
 						</div>
 
 						{#each visibleDays as day, index (day.getTime())}
 							{@const dayIndex = pageStart + index}
-							{@const key = cellKey(day, currentHour)}
-							{@const filled = isFilled(day, currentHour)}
-							{@const radius = cellRadius(day, currentHour)}
-							{@const inActiveBlock = isInActiveBlock(dayIndex, currentHour)}
+							{@const key = cellKey(day, currentMinute)}
+							{@const filled = isFilled(day, currentMinute)}
+							{@const radius = cellRadius(day, currentMinute)}
+							{@const inActiveBlock = isInActiveBlock(dayIndex, currentMinute)}
 							<div
 								role="gridcell"
 								tabindex="-1"
-								aria-label={cellLabel(day, currentHour, key)}
+								aria-label={cellLabel(day, currentMinute, key)}
 								class={[
 									"touch-manipulation relative overflow-hidden [corner-shape:squircle] transition-opacity duration-150",
 									filled ? "cursor-pointer" : "border-b border-black/[0.04]",
@@ -499,25 +513,25 @@ function participantClass(active: boolean): string {
 								]}
 								style={[
 									cellStyle(key, radius),
-									blockEdgeStyle(dayIndex, currentHour),
+									blockEdgeStyle(dayIndex, currentMinute),
 								]
 									.filter(Boolean)
 									.join(" ")}
 								onpointerenter={(event) =>
-									handleCellEnter(event, dayIndex, currentHour)}
-								onclick={() => handleCellClick(dayIndex, currentHour)}
+									handleCellEnter(event, dayIndex, currentMinute)}
+								onclick={() => handleCellClick(dayIndex, currentMinute)}
 								onkeydown={(event) => {
 									if (event.key === "Enter" || event.key === " ") {
 										event.preventDefault();
-										handleCellClick(dayIndex, currentHour);
+										handleCellClick(dayIndex, currentMinute);
 									}
 								}}
 							>
-								{#if pinnedBlock && pinnedBlock.dayIndex === dayIndex && pinnedBlock.startHour === currentHour}
+								{#if pinnedBlock && pinnedBlock.dayIndex === dayIndex && pinnedBlock.startMinute === currentMinute}
 									<button
 										type="button"
 										class="absolute top-0 left-0 z-10 inline-flex cursor-pointer items-center gap-1 rounded-br-[5px] bg-[#0a0a0a] py-0.5 pr-1.5 pl-1.5 font-semibold text-[9px] text-white leading-none transition-[background-color] duration-150 hover:bg-[#2a2a2a] focus-visible:outline-2 -outline-offset-2 focus-visible:outline-white sm:pr-2 sm:pl-2 sm:text-[10px]"
-										aria-label={`Clear selected time, ${formatDayLong(pinnedBlock.day)} from ${formatHour(pinnedBlock.startHour)} to ${formatHour(pinnedBlock.endHour)}`}
+										aria-label={`Clear selected time, ${formatDayLong(pinnedBlock.day)} from ${formatTime(pinnedBlock.startMinute)} to ${formatTime(pinnedBlock.endMinute)}`}
 										onclick={(event) => {
 											event.stopPropagation();
 											pointer = null;
@@ -525,7 +539,7 @@ function participantClass(active: boolean): string {
 											onBlockHover?.(null);
 										}}
 									>
-										{formatHour(pinnedBlock.startHour)}
+										{formatTime(pinnedBlock.startMinute)}
 										<span
 											class="ml-0.5 hidden text-white/50 sm:inline"
 											aria-hidden="true">×</span
@@ -632,9 +646,9 @@ function participantClass(active: boolean): string {
 			<span
 				class="whitespace-nowrap font-medium text-[11px] leading-4 tabular-nums"
 			>
-				{formatDayCompact(tooltipBlock.day)} · {formatHour(
-					tooltipBlock.startHour,
-				)} – {formatHour(tooltipBlock.endHour)}
+				{formatDayCompact(tooltipBlock.day)} · {formatTime(
+					tooltipBlock.startMinute,
+				)} – {formatTime(tooltipBlock.endMinute)}
 			</span>
 			<span class="flex items-center gap-2.5 text-[10px] leading-3 text-white/70">
 				{#if tooltipBlock.yesIds.length > 0}

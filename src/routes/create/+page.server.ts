@@ -1,12 +1,13 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { Temporal } from "temporal-polyfill";
+import { parseTime } from "$lib/components/time-grid/date-utils";
 import { db } from "../../prisma/db";
 import type { Actions } from "./$types";
 
-/** A daily window starts on an hour between 00:00 and 23:00. */
-const START_TIME_PATTERN = /^([01]\d|2[0-3]):00$/;
+/** Daily bounds follow the half-hour slot grid. */
+const START_TIME_PATTERN = /^([01]\d|2[0-3]):(00|30)$/;
 /** The end boundary is exclusive, so 24:00 means midnight at the end of the day. */
-const END_TIME_PATTERN = /^([01]\d|2[0-3]|24):00$/;
+const END_TIME_PATTERN = /^(?:([01]\d|2[0-3]):(00|30)|24:00)$/;
 
 export const actions = {
 	default: async ({ request }) => {
@@ -96,11 +97,19 @@ export const actions = {
 			return fail(400, {
 				...formData,
 				success: false,
-				message: "Start and end times must be on the full hour (e.g. 09:00).",
+				message:
+					"Start and end times must be on a half hour (e.g. 09:00 or 09:30).",
 			});
 		}
 
-		if (startTimeStr && endTimeStr && startTimeStr >= endTimeStr) {
+		const startMinute = startTimeStr ? parseTime(startTimeStr) : null;
+		const endMinute = endTimeStr ? parseTime(endTimeStr) : null;
+
+		if (
+			startMinute !== null &&
+			endMinute !== null &&
+			startMinute >= endMinute
+		) {
 			return fail(400, {
 				...formData,
 				success: false,

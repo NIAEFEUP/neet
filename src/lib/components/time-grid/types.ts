@@ -7,7 +7,8 @@ export type DayInput = Date | string;
 
 export interface CellCoord {
 	dayIndex: number;
-	hour: number;
+	/** Start of the slot, in minutes since midnight. */
+	minute: number;
 }
 
 export type CellKey = string;
@@ -48,15 +49,16 @@ export interface HeatCell {
 export type HeatmapCounts = Record<CellKey, HeatCell>;
 
 /**
- * One selectable hour on a single day. Hover and click are hour-granular, so
- * each hour keeps its own answer set instead of merging with identical
+ * One selectable slot on a single day. Hover and click are slot-granular, so
+ * each slot keeps its own answer set instead of merging with identical
  * neighbours. Used to draw the selected outline and drive the status sidebar.
+ * Times are minutes since midnight; the end is exclusive.
  */
 export interface SlotBlock {
 	dayIndex: number;
 	day: Date;
-	startHour: number;
-	endHour: number;
+	startMinute: number;
+	endMinute: number;
 	key: string;
 	yesIds: string[];
 	maybeIds: string[];

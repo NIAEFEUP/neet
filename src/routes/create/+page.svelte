@@ -16,8 +16,10 @@ import { enhance } from "$app/forms";
 import {
 	ClampedHoursPicker,
 	DEFAULT_TIME_WINDOW,
-	formatHour,
-	parseHour,
+	formatTime,
+	MINUTES_PER_DAY,
+	parseTime,
+	SLOT_MINUTES,
 } from "$lib";
 import { Button } from "$lib/components/ui/button";
 import { ColorPicker } from "$lib/components/ui/color-picker";
@@ -57,16 +59,16 @@ function initialRange(): DateRange {
 }
 
 function initialTimeWindow(): number[] {
-	const start = parseHour(form?.startTime);
-	const end = parseHour(form?.endTime);
+	const start = parseTime(form?.startTime);
+	const end = parseTime(form?.endTime);
 
-	if (start !== null && end !== null && end - start >= 1) {
+	if (start !== null && end !== null && end > start) {
 		return [start, end];
 	}
 
 	// A fresh form starts at the working-day default. A failed submission
 	// with empty times was deliberately "Any time", so preserve that.
-	return form ? [0, 24] : [...DEFAULT_TIME_WINDOW];
+	return form ? [0, MINUTES_PER_DAY] : [...DEFAULT_TIME_WINDOW];
 }
 
 function initialEventColor() {
@@ -151,9 +153,11 @@ const previewDateLabel = $derived.by(() => {
 const previewTimeLabel = $derived.by(() => {
 	const [start, end] = timeWindow;
 
-	if (start <= 0 && end >= 24) return `Any time · ${selectedTimezone}`;
+	if (start <= 0 && end >= MINUTES_PER_DAY) {
+		return `Any time · ${selectedTimezone}`;
+	}
 
-	return `${formatHour(start)} – ${formatHour(end)} · ${selectedTimezone}`;
+	return `${formatTime(start)} – ${formatTime(end)} · ${selectedTimezone}`;
 });
 
 onMount(() => {
@@ -341,7 +345,10 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 				</div>
 
 				<div class="space-y-5">
-					<ClampedHoursPicker bind:value={timeWindow} />
+					<ClampedHoursPicker
+						bind:value={timeWindow}
+						stepMinutes={SLOT_MINUTES}
+					/>
 
 					<div class="space-y-2.5">
 						<Label for="timezone">Timezone</Label>

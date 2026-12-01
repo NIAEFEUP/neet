@@ -1,6 +1,10 @@
+import { SLOT_MINUTES } from "../../time-window";
 import type { DayInput } from "./types";
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Minutes in a full day. Grid positions are minutes since local midnight. */
+export const MINUTES_PER_DAY = 24 * 60;
 
 /**
  * Parses a day column to a local-midnight `Date`.
@@ -60,34 +64,47 @@ export function normalizeDays(days: DayInput[]): Date[] {
 }
 
 /**
- * The hour rows for a grid, as full hours between `startHour` (inclusive) and
- * `endHour` (exclusive). Both are clamped to a single day; an empty or inverted
- * range falls back to one row rather than rendering nothing.
+ * The row starts for a grid, in minutes since midnight, between `startMinute`
+ * (inclusive) and `endMinute` (exclusive), spaced `slotMinutes` apart. Both
+ * bounds are clamped to a single day; an empty or inverted range falls back to
+ * one row rather than rendering nothing.
  */
-export function hoursBetween(startHour: number, endHour: number): number[] {
-	const start = Number.isFinite(startHour)
-		? Math.min(23, Math.max(0, Math.trunc(startHour)))
+export function slotsBetween(
+	startMinute: number,
+	endMinute: number,
+	slotMinutes: number,
+): number[] {
+	const step = Number.isFinite(slotMinutes)
+		? Math.min(MINUTES_PER_DAY, Math.max(1, Math.trunc(slotMinutes)))
+		: SLOT_MINUTES;
+	const start = Number.isFinite(startMinute)
+		? Math.min(MINUTES_PER_DAY - step, Math.max(0, Math.trunc(startMinute)))
 		: 0;
-	const end = Number.isFinite(endHour)
-		? Math.min(24, Math.max(start + 1, Math.trunc(endHour)))
-		: 24;
+	const end = Number.isFinite(endMinute)
+		? Math.min(MINUTES_PER_DAY, Math.max(start + step, Math.trunc(endMinute)))
+		: MINUTES_PER_DAY;
 
-	return Array.from({ length: end - start }, (_, i) => start + i);
+	const count = Math.ceil((end - start) / step);
+	return Array.from({ length: count }, (_, index) => start + index * step);
 }
 
 /**
- * Reads an `'HH:MM'` hour boundary (e.g. an event's `startTime`) as a number.
- * Returns `null` for anything that is not a valid hour, so callers can fall
- * back to their own default.
+ * Reads an `'HH:MM'` boundary (e.g. an event's `startTime`) as minutes since
+ * midnight. Returns `null` for anything that is not a valid time, so callers
+ * can fall back to their own default.
  */
-export function parseHour(value?: string | null): number | null {
+export function parseTime(value?: string | null): number | null {
 	if (!value) return null;
 
-	const match = /^(\d{1,2}):\d{2}$/.exec(value.trim());
+	const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
 	if (!match) return null;
 
 	const hour = Number(match[1]);
-	return hour >= 0 && hour <= 24 ? hour : null;
+	const minute = Number(match[2]);
+	if (hour === 24 && minute === 0) return MINUTES_PER_DAY;
+	if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+
+	return hour * 60 + minute;
 }
 
 /**
@@ -158,17 +175,26 @@ export function formatDayCompact(date: Date): string {
 }
 
 /**
- * Formats an hour number to 24h display (e.g., '09:00').
+ * Formats minutes since midnight to 24h display (e.g., '09:30'). The exclusive
+ * end of the day is the one value that reads as '24:00'.
  */
-export function formatHour(hour: number): string {
-	return `${hour.toString().padStart(2, "0")}:00`;
+export function formatTime(minute: number): string {
+	const total = Math.min(MINUTES_PER_DAY, Math.max(0, Math.trunc(minute)));
+	const hours = Math.floor(total / 60);
+	const minutes = total % 60;
+	return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 }
 
 /**
- * Formats the hour-long block starting at `hour`, e.g. '09:00 – 10:00'.
+ * Formats a block of `slotMinutes` starting at `minute`, e.g. '09:30 – 10:00'.
  */
-export function formatHourRange(hour: number): string {
-	return `${formatHour(hour)} – ${formatHour(Math.min(24, hour + 1))}`;
+export function formatTimeRange(
+	minute: number,
+	slotMinutes = SLOT_MINUTES,
+): string {
+	return `${formatTime(minute)} – ${formatTime(
+		Math.min(MINUTES_PER_DAY, minute + slotMinutes),
+	)}`;
 }
 
 /**
