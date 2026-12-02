@@ -179,11 +179,23 @@ function cellStyleFor(date: DateValue): string | undefined {
 
 	const runStart = !selectedKeys.has(key(date.subtract({ days: 1 })));
 	const runEnd = !selectedKeys.has(key(date.add({ days: 1 })));
-
-	// Single days and middle track days have nothing to connect here.
-	if (runStart === runEnd) return undefined;
-
 	const weekday = getDayOfWeek(date, "en-US", "sun");
+
+	// Keep the accent track behind middle days. When one is hovered it grows
+	// rounded corners, and this layer fills those corners with track colour.
+	if (!runStart && !runEnd) {
+		const radius =
+			weekday === 0
+				? "var(--cell-radius) 0 0 var(--cell-radius)"
+				: weekday === 6
+					? "0 var(--cell-radius) var(--cell-radius) 0"
+					: "0";
+		return `background: var(--accent); border-radius: ${radius}`;
+	}
+
+	// Single days have nothing to connect to.
+	if (runStart && runEnd) return undefined;
+
 	// A pair becomes one solid capsule; longer runs keep the lighter track.
 	const pair = runStart
 		? !selectedKeys.has(key(date.add({ days: 2 })))
