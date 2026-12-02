@@ -5,17 +5,22 @@ import { cn } from "$lib/utils.js";
 let {
 	ref = $bindable(null),
 	class: className,
+	managedHover = false,
 	...restProps
-}: CalendarPrimitive.DayProps = $props();
+}: CalendarPrimitive.DayProps & { managedHover?: boolean } = $props();
 </script>
 
 <CalendarPrimitive.Day
 	bind:ref
 	class={cn(
 		"calendar-day relative flex size-(--cell-size) flex-col items-center justify-center gap-1 p-0 leading-none font-normal whitespace-nowrap select-none",
-		"not-data-selected:not-data-preview-selected:hover:bg-accent/50 not-data-selected:not-data-preview-selected:hover:text-accent-foreground",
+		managedHover
+			? "data-hovered:not-data-selected:not-data-preview-selected:bg-accent/50 data-hovered:not-data-selected:not-data-preview-selected:text-accent-foreground"
+			: "not-data-selected:not-data-preview-selected:hover:bg-accent/50 not-data-selected:not-data-preview-selected:hover:text-accent-foreground",
 		// Outside months
-		"[&[data-outside-month]:not([data-selected])]:text-muted-foreground [&[data-outside-month]:not([data-selected])]:hover:text-accent-foreground",
+		managedHover
+			? "[&[data-outside-month]:not([data-selected])]:text-muted-foreground"
+			: "[&[data-outside-month]:not([data-selected])]:text-muted-foreground [&[data-outside-month]:not([data-selected])]:hover:text-accent-foreground",
 		// Disabled
 		"data-[disabled]:pointer-events-none data-[disabled]:text-muted-foreground data-[disabled]:opacity-50",
 		// Unavailable
@@ -39,6 +44,16 @@ let {
 	/* Drag painting must follow the pointer exactly, so the preview has no fades. */
 	:global([data-painting] .calendar-day) {
 		transition: none;
+	}
+
+	/* A thin ring shows exactly where the paint brush currently is. */
+	:global(.calendar-day[data-paint-hover])::before {
+		position: absolute;
+		content: "";
+		inset: 1px;
+		pointer-events: none;
+		border: 1px solid color-mix(in oklab, currentColor 55%, transparent);
+		border-radius: inherit;
 	}
 
 	:global(.calendar-day[data-today]) {

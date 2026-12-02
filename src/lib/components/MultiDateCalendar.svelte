@@ -35,7 +35,8 @@ type Press = {
 	pointerId: number;
 	anchor: DateValue;
 	base: DateValue[];
-	mode: "add" | "remove";
+	mode: "add" | "remove" | "resize";
+	runStart?: DateValue;
 	startX: number;
 	startY: number;
 	moved: boolean;
@@ -45,6 +46,10 @@ type Press = {
 let press = $state<Press | null>(null);
 /** The visual selection while a drag is in flight; the real value lands on release. */
 let paintPreview = $state<DateValue[] | null>(null);
+/** The day currently under the brush while painting. */
+let paintHoverKey = $state<string | null>(null);
+/** Hover is managed here instead of with :hover so WebKit cannot leave it stuck. */
+let hoveredKey = $state<string | null>(null);
 let suppressClick = false;
 let suppressClickTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -81,6 +86,37 @@ function datesBetween(from: DateValue, to: DateValue): DateValue[] {
 
 function previewFor(current: Press, hover: DateValue): DateValue[] {
 	const inRange = datesBetween(current.anchor, hover);
+
+	if (current.mode === "resize" && current.runStart) {
+		const runStart = current.runStart;
+		const result: DateValue[] = [];
+		const seen = new Set<string>();
+
+		const add = (date: DateValue) => {
+			const dateKey = key(date);
+			if (seen.has(dateKey)) return;
+			seen.add(dateKey);
+			result.push(date);
+		};
+
+		// Keep everything outside the run being resized.
+		for (const date of current.base) {
+			if (date.compare(runStart) < 0 || date.compare(current.anchor) > 0) {
+				add(date);
+			}
+		}
+
+		// Follow the grabbed endpoint forward; dragging behind the run start
+		// removes the run entirely.
+		if (hover.compare(runStart) >= 0) {
+			for (const date of datesBetween(runStart, hover)) {
+				if (!isSelectable(date)) continue;
+				add(date);
+			}
+		}
+
+		return result.slice(0, maxSelection);
+	}
 
 	if (current.mode === "remove") {
 		const remove = new Set(inRange.map(key));
@@ -206,6 +242,8 @@ function handlePointerDown(event: PointerEvent) {
 	);
 	if (!element || element.hasAttribute("data-disabled")) return;
 
+	hoveredKey = null;
+
 	const raw = element.getAttribute("data-value");
 	if (!raw) return;
 
@@ -216,13 +254,29 @@ function handlePointerDown(event: PointerEvent) {
 		return;
 	}
 
-	const alreadySelected = value.some((date) => isSameDay(date, anchor));
+	const alreadySelected = selectedKeys.has(key(anchor));
+	const isRunEnd =
+		alreadySelected && !selectedKeys.has(key(anchor.add({ days: 1 })));
+
+	let mode: Press["mode"] = alreadySelected ? "remove" : "add";
+	let runStart: DateValue | undefined;
+
+	if (alreadySelected && isRunEnd) {
+		mode = "resize";
+
+		let start = anchor;
+		while (selectedKeys.has(key(start.subtract({ days: 1 })))) {
+			start = start.subtract({ days: 1 });
+		}
+		runStart = start;
+	}
 
 	press = {
 		pointerId: event.pointerId,
 		anchor,
 		base: [...value],
-		mode: alreadySelected ? "remove" : "add",
+		mode,
+		runStart,
 		startX: event.clientX,
 		startY: event.clientY,
 		moved: false,
@@ -246,18 +300,37 @@ function handlePointerMove(event: PointerEvent) {
 	event.preventDefault();
 
 	const hit = findDayAt(event.clientX, event.clientY);
-	if (!hit || hit.disabled || !isSelectable(hit.date)) return;
+	if (!hit || hit.disabled || !isSelectable(hit.date)) {
+		paintHoverKey = null;
+		return;
+	}
 
 	const hoverKey = key(hit.date);
+	paintHoverKey = hoverKey;
+
 	if (hoverKey === current.lastKey && paintPreview) return;
 
 	current.lastKey = hoverKey;
 	paintPreview = previewFor(current, hit.date);
 }
 
+function handleCalendarPointerMove(event: PointerEvent) {
+	if (press) return;
+
+	const day = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+		"[data-bits-day]",
+	);
+	hoveredKey = day?.getAttribute("data-value") ?? null;
+}
+
+function handleCalendarPointerLeave() {
+	hoveredKey = null;
+}
+
 function finishPress() {
 	press = null;
 	paintPreview = null;
+	paintHoverKey = null;
 }
 
 function handlePointerUp(event: PointerEvent) {
@@ -349,6 +422,8 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 	)}
 	data-painting={isPainting ? "" : undefined}
 	onpointerdown={handlePointerDown}
+	onpointermove={handleCalendarPointerMove}
+	onpointerleave={handleCalendarPointerLeave}
 	onclickcapture={handleClickCapture}
 >
 	{#snippet day({ day })}
@@ -370,11 +445,18 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 		{@const previewSelected = selected && !value.some((date) => isSameDay(date, day))}
 		<CalendarDay
 			data-preview-selected={previewSelected ? "" : undefined}
+			data-hovered={hoveredKey === key(day) ? "" : undefined}
+			data-paint-hover={paintHoverKey === key(day) ? "" : undefined}
+			managedHover
 			style={selected
 				? `--today-gap: ${endpoint ? "var(--primary)" : "var(--accent)"}`
 				: undefined}
 			class={cn(
-				isPainting ? "cursor-crosshair" : "cursor-pointer",
+				isPainting
+					? "cursor-crosshair"
+					: runEnd
+						? "cursor-ew-resize"
+						: "cursor-pointer",
 				shape,
 				endpoint
 					? "bg-primary text-primary-foreground hover:text-primary-foreground"
