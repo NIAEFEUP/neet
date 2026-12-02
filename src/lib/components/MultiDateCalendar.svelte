@@ -447,6 +447,7 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 			data-preview-selected={previewSelected ? "" : undefined}
 			data-hovered={hoveredKey === key(day) ? "" : undefined}
 			data-paint-hover={paintHoverKey === key(day) ? "" : undefined}
+			data-endpoint={endpoint ? "" : undefined}
 			managedHover
 			style={selected
 				? `--today-gap: ${endpoint ? "var(--primary)" : "var(--accent)"}`

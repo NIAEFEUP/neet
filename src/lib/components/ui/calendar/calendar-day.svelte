@@ -38,6 +38,7 @@ let {
 	:global(.calendar-day) {
 		transition:
 			background-color 120ms var(--ease-out),
+			border-radius 120ms var(--ease-out),
 			color 120ms var(--ease-out);
 	}
 
@@ -47,10 +48,10 @@ let {
 	}
 
 	/*
-	 * A thin ring marks the hovered selected day, and a slightly stronger one
-	 * marks the current paint position while dragging.
+	 * Endpoints get a thin hover ring. Middle track days darken instead, which
+	 * keeps the track's silhouette intact.
 	 */
-	:global(.calendar-day[data-selected][data-hovered])::before,
+	:global(.calendar-day[data-selected][data-hovered][data-endpoint])::before,
 	:global(.calendar-day[data-paint-hover])::before {
 		position: absolute;
 		content: "";
@@ -62,6 +63,12 @@ let {
 
 	:global(.calendar-day[data-paint-hover])::before {
 		border-color: color-mix(in oklab, currentColor 60%, transparent);
+	}
+
+	:global(.calendar-day[data-selected][data-hovered]:not([data-endpoint])) {
+		border-radius: var(--cell-radius);
+		background-color: var(--primary);
+		color: var(--primary-foreground);
 	}
 
 	:global(.calendar-day[data-today]) {
@@ -82,7 +89,7 @@ let {
 	:global(.calendar-day[data-today])::after {
 		position: absolute;
 		content: "";
-		inset: 0;
+		inset: 1px;
 		pointer-events: none;
 		border-radius: inherit;
 		box-shadow:
