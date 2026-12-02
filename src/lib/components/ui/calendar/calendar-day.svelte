@@ -46,14 +46,22 @@ let {
 		transition: none;
 	}
 
-	/* A thin ring shows exactly where the paint brush currently is. */
+	/*
+	 * A thin ring marks the hovered selected day, and a slightly stronger one
+	 * marks the current paint position while dragging.
+	 */
+	:global(.calendar-day[data-selected][data-hovered])::before,
 	:global(.calendar-day[data-paint-hover])::before {
 		position: absolute;
 		content: "";
 		inset: 1px;
 		pointer-events: none;
-		border: 1px solid color-mix(in oklab, currentColor 55%, transparent);
+		border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
 		border-radius: inherit;
+	}
+
+	:global(.calendar-day[data-paint-hover])::before {
+		border-color: color-mix(in oklab, currentColor 60%, transparent);
 	}
 
 	:global(.calendar-day[data-today]) {
