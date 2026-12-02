@@ -41,41 +41,34 @@ let {
 		transition: none;
 	}
 
+	:global(.calendar-day[data-today]) {
+		--today-ring: var(--primary);
+		--today-gap: var(--background);
+	}
+
+	:global(.calendar-day[data-today][data-selected]),
+	:global(.calendar-day[data-today][data-preview-selected]) {
+		--today-ring: currentColor;
+	}
+
 	/*
-	 * Today is marked with two concentric rings rather than a filled cell. The
-	 * rings are pseudo-elements so toggling them never changes the day's box or
-	 * nudges the grid. The outer ring is a hairline; the inner one is heavier.
+	 * Two concentric rings drawn with inset shadows. Inset shadows follow the
+	 * day's radius and stay parallel at the corners, unlike two bordered boxes.
+	 * The middle shadow matches the fill colour so it reads as a gap.
 	 */
-	:global(.calendar-day[data-today])::before,
 	:global(.calendar-day[data-today])::after {
 		position: absolute;
 		content: "";
-		pointer-events: none;
-		border: 1px solid var(--primary);
-		border-radius: inherit;
-		transition: border-color 120ms var(--ease-out);
-	}
-
-	:global(.calendar-day[data-today])::before {
 		inset: 0;
-	}
-
-	:global(.calendar-day[data-today])::after {
-		inset: 2px;
-		border-width: 2px;
+		pointer-events: none;
 		border-radius: inherit;
+		box-shadow:
+			inset 0 0 0 1px var(--today-ring),
+			inset 0 0 0 2px var(--today-gap),
+			inset 0 0 0 4px var(--today-ring);
+		transition: box-shadow 120ms var(--ease-out);
 	}
 
-	/* On a filled selection the rings flip to the day's foreground so they stay
-	   legible against the primary or accent background. */
-	:global(.calendar-day[data-today][data-selected])::before,
-	:global(.calendar-day[data-today][data-selected])::after,
-	:global(.calendar-day[data-today][data-preview-selected])::before,
-	:global(.calendar-day[data-today][data-preview-selected])::after {
-		border-color: currentColor;
-	}
-
-	:global([data-painting] .calendar-day[data-today])::before,
 	:global([data-painting] .calendar-day[data-today])::after {
 		transition: none;
 	}
@@ -85,7 +78,6 @@ let {
 			transition-duration: 80ms;
 		}
 
-		:global(.calendar-day[data-today])::before,
 		:global(.calendar-day[data-today])::after {
 			transition-duration: 80ms;
 		}

@@ -370,6 +370,9 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 		{@const previewSelected = selected && !value.some((date) => isSameDay(date, day))}
 		<CalendarDay
 			data-preview-selected={previewSelected ? "" : undefined}
+			style={selected
+				? `--today-gap: ${endpoint ? "var(--primary)" : "var(--accent)"}`
+				: undefined}
 			class={cn(
 				isPainting ? "cursor-crosshair" : "cursor-pointer",
 				shape,
