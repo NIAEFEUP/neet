@@ -4,6 +4,9 @@ import { parseTime } from "$lib/components/time-grid/date-utils";
 import { db } from "../../prisma/db";
 import type { Actions } from "./$types";
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_SELECTED_DAYS = 30;
+
 /** Daily bounds follow the half-hour slot grid. */
 const START_TIME_PATTERN = /^([01]\d|2[0-3]):(00|30)$/;
 /** The end boundary is exclusive, so 24:00 means midnight at the end of the day. */
@@ -13,8 +16,10 @@ export const actions = {
 	default: async ({ request }) => {
 		const data = await request.formData();
 		const titleStr = data.get("title")?.toString().trim() ?? "";
-		const startDateStr = data.get("startDate")?.toString().trim() ?? "";
-		const endDateStr = data.get("endDate")?.toString().trim() ?? "";
+		const dateStrs = data
+			.getAll("dates")
+			.map((date) => date.toString().trim())
+			.filter(Boolean);
 		const timezoneStr = data.get("timezone")?.toString().trim() ?? "";
 		const descriptionStr = data.get("description")?.toString().trim() ?? "";
 		const eventColorStr = data.get("eventColor")?.toString().trim() ?? "";
@@ -29,14 +34,13 @@ export const actions = {
 			title: titleStr,
 			description: descriptionStr,
 			eventColor,
-			startDate: startDateStr,
-			endDate: endDateStr,
+			dates: dateStrs,
 			startTime: startTimeStr,
 			endTime: endTimeStr,
 			timezone: timezoneStr,
 		};
 
-		if (!titleStr || !startDateStr || !endDateStr || !timezoneStr) {
+		if (!titleStr || dateStrs.length === 0 || !timezoneStr) {
 			return fail(400, {
 				...formData,
 				success: false,
@@ -52,32 +56,43 @@ export const actions = {
 			});
 		}
 
-		const start = new Date(startDateStr);
-		const end = new Date(endDateStr);
+		const proposedDates: Temporal.PlainDate[] = [];
+		const seenDates = new Set<string>();
 
-		if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-			return fail(400, {
-				...formData,
-				success: false,
-				message: "Invalid date format.",
-			});
+		for (const dateStr of dateStrs) {
+			if (!DATE_PATTERN.test(dateStr)) {
+				return fail(400, {
+					...formData,
+					success: false,
+					message: "Invalid date format.",
+				});
+			}
+
+			try {
+				const date = Temporal.PlainDate.from(dateStr);
+				const dateKey = date.toString();
+
+				if (seenDates.has(dateKey)) continue;
+
+				seenDates.add(dateKey);
+				proposedDates.push(date);
+			} catch {
+				return fail(400, {
+					...formData,
+					success: false,
+					message: "Invalid date format.",
+				});
+			}
 		}
 
-		if (start > end) {
-			return fail(400, {
-				...formData,
-				success: false,
-				message: "Start date cannot be after end date.",
-			});
-		}
+		proposedDates.sort(Temporal.PlainDate.compare);
+		formData.dates = proposedDates.map((date) => date.toString());
 
-		const daysDifference =
-			(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
-		if (daysDifference > 30) {
+		if (proposedDates.length > MAX_SELECTED_DAYS) {
 			return fail(400, {
 				...formData,
 				success: false,
-				message: "Events cannot be longer than 30 days.",
+				message: `Events cannot include more than ${MAX_SELECTED_DAYS} days.`,
 			});
 		}
 
@@ -115,16 +130,6 @@ export const actions = {
 				success: false,
 				message: "Daily start time must be before end time.",
 			});
-		}
-
-		// Calculate array of proposed dates using Temporal API
-		const proposedDates: Temporal.PlainDate[] = [];
-		let currentDate = Temporal.PlainDate.from(startDateStr);
-		const targetEndDate = Temporal.PlainDate.from(endDateStr);
-
-		while (Temporal.PlainDate.compare(currentDate, targetEndDate) <= 0) {
-			proposedDates.push(currentDate);
-			currentDate = currentDate.add({ days: 1 });
 		}
 
 		let id = "";
