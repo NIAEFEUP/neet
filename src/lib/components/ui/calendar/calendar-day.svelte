@@ -30,6 +30,17 @@ let {
 />
 
 <style>
+	:global(.calendar-day) {
+		transition:
+			background-color 120ms var(--ease-out),
+			color 120ms var(--ease-out);
+	}
+
+	/* Drag painting must follow the pointer exactly, so the preview has no fades. */
+	:global([data-painting] .calendar-day) {
+		transition: none;
+	}
+
 	/*
 	 * Today is marked with two concentric rings rather than a filled cell. The
 	 * rings are pseudo-elements so toggling them never changes the day's box or
@@ -42,6 +53,7 @@ let {
 		pointer-events: none;
 		border: 1px solid var(--primary);
 		border-radius: inherit;
+		transition: border-color 120ms var(--ease-out);
 	}
 
 	:global(.calendar-day[data-today])::before {
@@ -61,5 +73,21 @@ let {
 	:global(.calendar-day[data-today][data-preview-selected])::before,
 	:global(.calendar-day[data-today][data-preview-selected])::after {
 		border-color: currentColor;
+	}
+
+	:global([data-painting] .calendar-day[data-today])::before,
+	:global([data-painting] .calendar-day[data-today])::after {
+		transition: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		:global(.calendar-day) {
+			transition-duration: 80ms;
+		}
+
+		:global(.calendar-day[data-today])::before,
+		:global(.calendar-day[data-today])::after {
+			transition-duration: 80ms;
+		}
 	}
 </style>

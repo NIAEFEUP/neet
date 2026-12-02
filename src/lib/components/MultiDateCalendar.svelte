@@ -347,6 +347,7 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 		isPainting && "cursor-crosshair",
 		className,
 	)}
+	data-painting={isPainting ? "" : undefined}
 	onpointerdown={handlePointerDown}
 	onclickcapture={handleClickCapture}
 >
