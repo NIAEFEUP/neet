@@ -6,7 +6,7 @@ import ClockIcon from "@lucide/svelte/icons/clock";
 import LinkIcon from "@lucide/svelte/icons/link";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import type { SubmitFunction } from "@sveltejs/kit";
-import { onDestroy, onMount, untrack } from "svelte";
+import { onDestroy, onMount, tick, untrack } from "svelte";
 import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import type { CellMode, PublicResponse, SelectedCells, SlotBlock } from "$lib";
@@ -157,11 +157,22 @@ function markDirty() {
 	saved = false;
 }
 
-function openAnswer() {
+async function openAnswer() {
 	saved = false;
 	hoveredResponseId = null;
 	clearSlotSelection();
 	view = "answer";
+
+	// On a phone the calendar is painted with the finger, so the page can only be
+	// scrolled from outside it. Frame the controls and the calendar right away.
+	if (!matchMedia("(pointer: coarse)").matches) return;
+	await tick();
+	document.getElementById("answer-controls")?.scrollIntoView({
+		block: "start",
+		behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+			? "auto"
+			: "smooth",
+	});
 }
 
 function closeAnswer() {
@@ -572,7 +583,10 @@ onMount(() => {
 						</div>
 					</div>
 
-					<div class="mt-5 flex flex-wrap items-end gap-x-5 gap-y-4">
+					<div
+						id="answer-controls"
+						class="mt-5 flex scroll-mt-[calc(3rem+env(safe-area-inset-top,0px)+1rem)] flex-wrap items-end gap-x-5 gap-y-4"
+					>
 						<div class="w-full space-y-1.5 sm:w-52">
 							<span
 								class="font-medium text-[11px] text-muted-foreground uppercase tracking-wide"

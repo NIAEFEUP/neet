@@ -17,11 +17,15 @@ let { days, startIndex, idPrefix }: Props = $props();
      technology the row it needs. -->
 <div role="row" class="contents">
 	<!-- Corner spacer: keeps the sticky day labels aligned with the hour column. -->
-	<div class="sticky top-0 left-0 z-30 bg-white" aria-hidden="true"></div>
+	<!-- Offset by the sticky site header, now that the page (not a box) scrolls. -->
+	<div
+		class="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] left-0 z-30 bg-white"
+		aria-hidden="true"
+	></div>
 	{#each days as day, index (day.getTime())}
 		{@const today = isTodayDate(day)}
 		<div
-			class="sticky top-0 z-20 flex items-center justify-center bg-white px-1 pb-2"
+			class="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] z-20 flex items-center justify-center bg-white px-1 pb-2"
 			role="columnheader"
 			id={columnId(idPrefix, startIndex + index)}
 		>

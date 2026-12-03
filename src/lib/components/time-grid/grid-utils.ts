@@ -131,13 +131,11 @@ export function gridCellId(
  */
 const BASE_CELL_CLASS = [
 	"[-webkit-touch-callout:none]",
-	// `touch-action` is resolved along the ancestor chain, so anything narrow
-	// here (`none`) would kill scrolling for the whole grid. The browser keeps
-	// the vertical axis — that is what makes a swipe scroll natively and
-	// reliably — and we take horizontal movement for ourselves, because
-	// `pan-y` means it can never be mistaken for a scroll.
+	// Every one-finger gesture on a cell is input: a tap marks, a drag paints in
+	// any direction. The page scrolls from anywhere outside the cells (headers,
+	// margins, the hours column).
 	// Pinch-zoom stays enabled; blocking it would be an accessibility failure.
-	"[touch-action:pan-y_pinch-zoom]",
+	"[touch-action:pinch-zoom]",
 	// The radius itself is set inline per cell, because it depends on the shape
 	// of the painted region around it. This softens whatever radius it is given
 	// into continuous curvature, and browsers without it fall back to a plain
@@ -176,8 +174,6 @@ const RULED = "border-b border-black/5";
  * instant, and only committed change gets to ease.
  */
 const STATE_CLASSES: Record<Exclude<CellVisualState, "idle">, string> = {
-	// Held, before it is known to be a drag.
-	pressing: "bg-gray-900/10",
 	// Actively sweeping with a brush: tracks the pointer 1:1, so no transition.
 	"active-yes": "bg-green-700/35",
 	"active-maybe": "bg-yellow-600/40",

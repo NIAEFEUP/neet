@@ -1,5 +1,6 @@
 <script lang="ts">
 import { tick } from "svelte";
+import { hapticTap } from "$lib/haptics";
 import { SLOT_MINUTES } from "../time-window";
 import {
 	formatDayRange,
@@ -30,19 +31,6 @@ import type {
  * it is the unit people think in when picking times.
  */
 const DAYS_PER_PAGE = 7;
-
-/**
- * How long a touch must be held before it becomes a paint drag. This is the
- * secondary way in — for painting a block that runs *down* the grid — because a
- * downward drag belongs to the scroller.
- */
-const LONG_PRESS_MS = 250;
-
-/**
- * Distance that decides what a gesture is. Below it the finger is still
- * considered stationary, which is what keeps a tap from becoming a drag.
- */
-const TOUCH_SLOP_PX = 10;
 
 interface Props {
 	/** The day columns to render. ISO dates ('YYYY-MM-DD') or local `Date`s. */
@@ -128,50 +116,34 @@ let activeDescendant = $derived(
 // of it is rendered, and reading reactive state inside the scroll-guard
 // attachment would make that attachment tear down and re-register mid-gesture.
 let activePointerId: number | null = null;
-let longPressTimer: ReturnType<typeof setTimeout> | null = null;
-let startPoint = { x: 0, y: 0 };
-/** The cell the finger went down on, held until the gesture declares itself. */
-let pendingCoord: CellCoord | null = null;
 /** True once this gesture is ours, which is when the browser must stop scrolling. */
 let ownsGesture = false;
-/** True while a touch press is in flight — used to scope the context-menu guard. */
+/** True while a touch press is in flight. Used to scope the context-menu guard. */
 let touchGesture = false;
 
 const clamp = (value: number, min: number, max: number) =>
 	Math.min(max, Math.max(min, value));
 
-function clearLongPress() {
-	if (longPressTimer !== null) {
-		clearTimeout(longPressTimer);
-		longPressTimer = null;
-	}
-}
-
 function resetPointer() {
-	clearLongPress();
 	activePointerId = null;
 	ownsGesture = false;
 	touchGesture = false;
-	pendingCoord = null;
-	gridState.setPressing(null);
-}
-
-function startDrag(coord: CellCoord, haptics = false) {
-	clearLongPress();
-	ownsGesture = true;
-	// Confirms the moment the gesture is committed, on the same frame as the
-	// first painted cell. Android only; other platforms simply ignore it.
-	if (haptics && typeof navigator.vibrate === "function") navigator.vibrate(10);
-	gridState.beginDrag(coord);
 }
 
 function cellAt(x: number, y: number): CellCoord | null {
 	return getCellCoordFromPoint(x, y);
 }
 
+/**
+ * Mouse, touch and pen all paint the moment they land on a cell. A tap is a
+ * drag that never moved, which `endDrag` commits as a single cell. On touch
+ * this only works because the cells refuse one-finger panning
+ * (`touch-action: pinch-zoom`): the page scrolls from outside the cells.
+ */
 function handlePointerDown(event: PointerEvent) {
-	// One gesture at a time — a second finger must not yank an in-flight drag.
+	// One gesture at a time: a second finger must not yank an in-flight drag.
 	if (!event.isPrimary || activePointerId !== null) return;
+	if (event.pointerType === "mouse" && event.button !== 0) return;
 
 	// Cells are resolved from the point rather than from the event target, so a
 	// single handler on the grid covers every cell and ignores the headers.
@@ -180,75 +152,28 @@ function handlePointerDown(event: PointerEvent) {
 
 	// Pointer input is not keyboard input: the next Tab puts the cursor back.
 	gridFocused = false;
+	// Suppress the native text-selection drag that would otherwise start.
+	event.preventDefault();
 
-	if (event.pointerType === "mouse") {
-		if (event.button !== 0) return;
-		// Suppress the native text-selection drag that would otherwise start.
-		event.preventDefault();
-		activePointerId = event.pointerId;
-		startDrag(coord);
-		return;
-	}
-
-	// Touch and pen are ambiguous until the finger moves: the same press could
-	// become a paint drag or a scroll. Show the affordance, then decide on the
-	// first movement.
 	activePointerId = event.pointerId;
-	touchGesture = true;
-	startPoint = { x: event.clientX, y: event.clientY };
-	pendingCoord = coord;
-	gridState.setPressing(coord);
-
-	longPressTimer = setTimeout(() => {
-		longPressTimer = null;
-		if (pendingCoord) startDrag(pendingCoord, true);
-	}, LONG_PRESS_MS);
+	touchGesture = event.pointerType !== "mouse";
+	ownsGesture = true;
+	if (touchGesture) hapticTap();
+	gridState.beginDrag(coord);
 }
 
 function handlePointerMove(event: PointerEvent) {
 	if (event.pointerId !== activePointerId) return;
 
-	if (gridState.isDragging) {
-		const coord = cellAt(event.clientX, event.clientY);
-		if (coord) gridState.updateDrag(coord);
-		return;
-	}
-
-	if (!pendingCoord) return;
-
-	const dx = event.clientX - startPoint.x;
-	const dy = event.clientY - startPoint.y;
-
-	// The vertical axis belongs to the scroller, and it wins outright: once the
-	// finger has travelled this far down it is swiping, whatever else it does.
-	if (Math.abs(dy) > TOUCH_SLOP_PX) {
-		resetPointer();
-		return;
-	}
-
-	// Sideways movement is ours, and it needs no waiting. `touch-action: pan-y`
-	// on the cells means the browser can never claim this axis, so a sideways
-	// drag can't turn into a scroll no matter how the container is sized.
-	if (Math.abs(dx) > TOUCH_SLOP_PX) {
-		startDrag(pendingCoord, true);
-		const coord = cellAt(event.clientX, event.clientY);
-		if (coord) gridState.updateDrag(coord);
-	}
+	const coord = cellAt(event.clientX, event.clientY);
+	if (coord) gridState.updateDrag(coord);
 }
 
 function handlePointerUp(event: PointerEvent) {
 	if (event.pointerId !== activePointerId) return;
 
-	const pending = pendingCoord;
 	resetPointer();
-
-	if (gridState.isDragging) {
-		gridState.endDrag();
-		return;
-	}
-
-	// Nothing moved, so this was a tap: toggle the one cell under the finger.
-	if (pending) gridState.toggleCell(pending);
+	gridState.endDrag();
 }
 
 function handlePointerCancel(event: PointerEvent) {
@@ -403,14 +328,12 @@ function handleContextMenu(event: MouseEvent) {
 }
 
 /**
- * Stops the scroller once a gesture is ours — after a long-press, or after a
- * sideways drag has committed to painting.
+ * Backstop for `touch-action` on the cells: stops the page from scrolling while
+ * a touch that started on a cell is painting.
  *
- * Registered non-passively and up-front: a scroll can only be cancelled while
- * the browser is still undecided, which is why the gesture never starts with
- * movement it might lose. Touch events keep the target fixed at `touchstart`,
- * so every `touchmove` of the gesture still bubbles here even if the finger
- * leaves the grid.
+ * Registered non-passively so the scroll can still be cancelled. Touch events
+ * keep the target fixed at `touchstart`, so every `touchmove` of the gesture
+ * still bubbles here even if the finger leaves the grid.
  */
 function preventScrollWhilePainting(node: HTMLElement) {
 	function onTouchMove(event: TouchEvent) {
@@ -449,63 +372,63 @@ function preventScrollWhilePainting(node: HTMLElement) {
 	{:else}
 		<!-- No card, no canvas, no gutter: the grid sits on the page. What separated
 		     tiles before was a 2px gap on every edge — 170-odd little voids. Now the
-		     only structure is the row rules, and the only colour is what you chose. -->
-		<div class="max-h-[70dvh] overflow-auto overscroll-none">
-			<!-- Nothing caps a `1fr` column, so on a wide screen a two-day range turned
-			     each slot into a 7:1 plank. A capped column keeps every tile the same
-			     shape no matter how many days are on screen. -->
-			<div
-				class="grid select-none outline-none"
-				role="grid"
-				tabindex="0"
-				aria-label={label}
-				aria-describedby={hintId}
-				aria-rowcount={slots.length + 1}
-				aria-colcount={visibleDays.length + 1}
-				aria-activedescendant={activeDescendant}
-				style="grid-template-columns: 44px repeat({visibleDays.length}, minmax(0, 120px)); grid-auto-rows: 36px; column-gap: 2px;"
-				onpointerdown={handlePointerDown}
-				oncontextmenu={handleContextMenu}
-				onfocus={handleGridFocus}
-				onblur={handleGridBlur}
-				onkeydown={handleGridKeyDown}
-				{@attach preventScrollWhilePainting}
-			>
-				<TimeGridDaysHeader
-					days={visibleDays}
-					startIndex={pageStart}
-					{idPrefix}
-				/>
+		     only structure is the row rules, and the only colour is what you chose.
+		     No scroll box of its own either, so a touch on a cell always paints and
+		     the page scrolls from outside the cells.
+		     Nothing caps a `1fr` column, so on a wide screen a two-day range turned
+		     each slot into a 7:1 plank. A capped column keeps every tile the same
+		     shape no matter how many days are on screen. -->
+		<div
+			class="grid select-none outline-none"
+			role="grid"
+			tabindex="0"
+			aria-label={label}
+			aria-describedby={hintId}
+			aria-rowcount={slots.length + 1}
+			aria-colcount={visibleDays.length + 1}
+			aria-activedescendant={activeDescendant}
+			style="grid-template-columns: 44px repeat({visibleDays.length}, minmax(0, 120px)); grid-auto-rows: 36px; column-gap: 2px;"
+			onpointerdown={handlePointerDown}
+			oncontextmenu={handleContextMenu}
+			onfocus={handleGridFocus}
+			onblur={handleGridBlur}
+			onkeydown={handleGridKeyDown}
+			{@attach preventScrollWhilePainting}
+		>
+			<TimeGridDaysHeader
+				days={visibleDays}
+				startIndex={pageStart}
+				{idPrefix}
+			/>
 
-				{#each slots as currentMinute (currentMinute)}
-					<div role="row" class="contents">
-						<div
-							class="sticky left-0 z-10 flex items-center justify-end bg-white pr-2 text-[11px] text-[#b5b5b5] tabular-nums"
-							role="rowheader"
-							id={rowId(idPrefix, currentMinute)}
-						>
-							{formatTime(currentMinute)}
-						</div>
-
-						{#each visibleDays as day, index (day.getTime())}
-							{@const dayIndex = pageStart + index}
-							<TimeGridCell
-								id={gridCellId(idPrefix, dayIndex, currentMinute)}
-								labelledBy={`${columnId(idPrefix, dayIndex)} ${rowId(idPrefix, currentMinute)}`}
-								{dayIndex}
-								minute={currentMinute}
-								date={day}
-								visualState={gridState.getCellVisualState(dayIndex, currentMinute)}
-								radius={gridState.getCellRadius(dayIndex, currentMinute)}
-								selected={gridState.isSelected(dayIndex, currentMinute)}
-								focused={gridFocused &&
-									activeCell?.dayIndex === dayIndex &&
-									activeCell?.minute === currentMinute}
-							/>
-						{/each}
+			{#each slots as currentMinute (currentMinute)}
+				<div role="row" class="contents">
+					<div
+						class="sticky left-0 z-10 flex items-center justify-end bg-white pr-2 text-[11px] text-[#b5b5b5] tabular-nums"
+						role="rowheader"
+						id={rowId(idPrefix, currentMinute)}
+					>
+						{formatTime(currentMinute)}
 					</div>
-				{/each}
-			</div>
+
+					{#each visibleDays as day, index (day.getTime())}
+						{@const dayIndex = pageStart + index}
+						<TimeGridCell
+							id={gridCellId(idPrefix, dayIndex, currentMinute)}
+							labelledBy={`${columnId(idPrefix, dayIndex)} ${rowId(idPrefix, currentMinute)}`}
+							{dayIndex}
+							minute={currentMinute}
+							date={day}
+							visualState={gridState.getCellVisualState(dayIndex, currentMinute)}
+							radius={gridState.getCellRadius(dayIndex, currentMinute)}
+							selected={gridState.isSelected(dayIndex, currentMinute)}
+							focused={gridFocused &&
+								activeCell?.dayIndex === dayIndex &&
+								activeCell?.minute === currentMinute}
+						/>
+					{/each}
+				</div>
+			{/each}
 		</div>
 	{/if}
 
@@ -522,7 +445,7 @@ function preventScrollWhilePainting(node: HTMLElement) {
 				Drag across to mark when you're free
 			</span>
 			<span class="hidden [@media(pointer:coarse)]:inline">
-				Tap to mark · drag sideways or hold to paint
+				Tap or drag to mark · scroll from outside the grid
 			</span>
 		</p>
 	{/if}
