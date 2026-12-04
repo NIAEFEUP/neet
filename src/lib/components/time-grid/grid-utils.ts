@@ -142,6 +142,9 @@ const BASE_CELL_CLASS = [
 	// rounded corner.
 	"[corner-shape:squircle]",
 	"cursor-crosshair",
+	// The page scrolls the grid, so a cell brought into view by the keyboard
+	// must clear the sticky site header and the day labels stuck under it.
+	"scroll-mt-[calc(var(--header-h)+2.5rem)]",
 ].join(" ");
 
 /**

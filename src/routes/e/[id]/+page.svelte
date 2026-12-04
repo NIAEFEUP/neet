@@ -585,7 +585,7 @@ onMount(() => {
 
 					<div
 						id="answer-controls"
-						class="mt-5 flex scroll-mt-[calc(3rem+env(safe-area-inset-top,0px)+1rem)] flex-wrap items-end gap-x-5 gap-y-4"
+						class="mt-5 flex scroll-mt-[calc(var(--header-h)+1rem)] flex-wrap items-end gap-x-5 gap-y-4"
 					>
 						<div class="w-full space-y-1.5 sm:w-52">
 							<span

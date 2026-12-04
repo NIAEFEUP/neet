@@ -17,9 +17,7 @@ interface Props {
 
 let { days, startIndex, idPrefix, pageScroll = false }: Props = $props();
 
-let stickyTop = $derived(
-	pageScroll ? "top-[calc(3rem+env(safe-area-inset-top,0px))]" : "top-0",
-);
+let stickyTop = $derived(pageScroll ? "top-(--header-h)" : "top-0");
 </script>
 
 <!-- `contents` keeps the wrapper out of the CSS grid while giving assistive

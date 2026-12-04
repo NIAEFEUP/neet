@@ -202,7 +202,7 @@ export class TimeGridState {
 		this.resetGesture();
 	}
 
-	/** Paints or erases a single cell — what a tap becomes when it never grew into a drag. */
+	/** Paints or erases a single cell. The keyboard path (Enter, Space); taps go through the drag. */
 	toggleCell(coord: CellCoord): void {
 		this.beginDrag(coord);
 		this.endDrag();

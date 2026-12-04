@@ -1,5 +1,5 @@
 <script lang="ts">
-import { tick } from "svelte";
+import { onDestroy, tick } from "svelte";
 import { hapticTap } from "$lib/haptics";
 import { SLOT_MINUTES } from "../time-window";
 import {
@@ -123,13 +123,15 @@ let activeDescendant = $derived(
 // Gesture bookkeeping deliberately uses plain variables rather than runes: none
 // of it is rendered, and reading reactive state inside the scroll-guard
 // attachment would make that attachment tear down and re-register mid-gesture.
+/** Set while a gesture is ours, which is when the browser must stop scrolling. */
 let activePointerId: number | null = null;
-/** True once this gesture is ours, which is when the browser must stop scrolling. */
-let ownsGesture = false;
 /** True while a touch press is in flight. Used to scope the context-menu guard. */
 let touchGesture = false;
-/** The grid the gesture started on, and where the pointer last was. */
+/** The grid the gesture started on, its day labels, and the iOS home strip. */
 let gestureGrid: HTMLElement | null = null;
+let gestureHeader: Element | null = null;
+let safeBottom = 0;
+/** Where the pointer last was. */
 let lastPoint = { x: 0, y: 0 };
 let edgeScrollFrame: number | null = null;
 
@@ -138,14 +140,18 @@ const clamp = (value: number, min: number, max: number) =>
 
 function resetPointer() {
 	activePointerId = null;
-	ownsGesture = false;
 	touchGesture = false;
 	gestureGrid = null;
+	gestureHeader = null;
 	if (edgeScrollFrame !== null) {
 		cancelAnimationFrame(edgeScrollFrame);
 		edgeScrollFrame = null;
 	}
 }
+
+// A grid removed mid-drag (a save that returns to the responses view, a swipe
+// back) gets no `pointerup`, so the edge-scroll loop has to be stopped here.
+onDestroy(resetPointer);
 
 /**
  * Scrolls the page while a paint drag is held near the top or bottom edge, so
@@ -155,25 +161,26 @@ function resetPointer() {
  */
 function edgeScroll() {
 	edgeScrollFrame = requestAnimationFrame(edgeScroll);
-	if (!gestureGrid) return;
+	if (!gestureGrid || !gestureHeader) return;
 
 	// The day labels stick under the site header, so the visible top of the grid
-	// is their bottom edge, not the viewport's.
-	const header = gestureGrid.querySelector('[role="columnheader"]');
-	if (!header) return;
-	const headerRect = header.getBoundingClientRect();
+	// is their bottom edge, not the viewport's. At the bottom, the iPhone home
+	// indicator strip belongs to the system: a drag into it can be taken over
+	// as a gesture and cancelled, so the zone starts above it.
+	const headerRect = gestureHeader.getBoundingClientRect();
 	const gridRect = gestureGrid.getBoundingClientRect();
+	const visibleBottom = window.innerHeight - safeBottom;
 
 	let delta = 0;
 	const fromTop = lastPoint.y - headerRect.bottom;
-	const fromBottom = window.innerHeight - lastPoint.y;
+	const fromBottom = visibleBottom - lastPoint.y;
 	// Only scroll toward grid that is actually hidden: when the labels are not
 	// stuck, the grid's top is already on screen and there is nothing above.
 	if (fromTop < EDGE_SCROLL_ZONE_PX && gridRect.top < headerRect.top - 1) {
 		delta = -speedFor(fromTop);
 	} else if (
 		fromBottom < EDGE_SCROLL_ZONE_PX &&
-		gridRect.bottom > window.innerHeight
+		gridRect.bottom > visibleBottom
 	) {
 		delta = speedFor(fromBottom);
 	}
@@ -216,11 +223,15 @@ function handlePointerDown(event: PointerEvent) {
 
 	activePointerId = event.pointerId;
 	touchGesture = event.pointerType !== "mouse";
-	ownsGesture = true;
 	if (touchGesture) hapticTap();
 	gridState.beginDrag(coord);
 
 	gestureGrid = event.currentTarget as HTMLElement;
+	gestureHeader = gestureGrid.querySelector('[role="columnheader"]');
+	safeBottom =
+		Number.parseFloat(
+			getComputedStyle(gestureGrid).getPropertyValue("--safe-bottom"),
+		) || 0;
 	lastPoint = { x: event.clientX, y: event.clientY };
 	edgeScrollFrame = requestAnimationFrame(edgeScroll);
 }
@@ -257,7 +268,10 @@ function handleWindowBlur() {
 	gridState.cancelDrag();
 }
 
-function handleGridFocus() {
+function handleGridFocus(event: FocusEvent) {
+	// Only keyboard focus moves the cursor. A tap or click that happens to focus
+	// the grid must not scroll the page to the first slot mid-gesture.
+	if (!(event.currentTarget as HTMLElement).matches(":focus-visible")) return;
 	gridFocused = true;
 
 	if (!visibleDays.length || !slots.length) return;
@@ -361,6 +375,10 @@ async function changePage(delta: number) {
 	const target = clamp(currentPage + delta, 0, pageCount - 1);
 	if (target === currentPage) return;
 
+	// A drag in flight belongs to the old page: its start cell would stay there
+	// and the rectangle would paint days that are no longer on screen.
+	resetPointer();
+	gridState.cancelDrag();
 	page = target;
 
 	const current = activeCell;
@@ -401,7 +419,15 @@ function handleContextMenu(event: MouseEvent) {
  */
 function preventScrollWhilePainting(node: HTMLElement) {
 	function onTouchMove(event: TouchEvent) {
-		if (ownsGesture && event.cancelable) event.preventDefault();
+		if (activePointerId === null) return;
+		// A second finger means pinch-zoom. Give it to the browser: blocking it is
+		// an accessibility failure, and the first finger was not painting anyway.
+		if (event.touches.length > 1) {
+			resetPointer();
+			gridState.cancelDrag();
+			return;
+		}
+		if (event.cancelable) event.preventDefault();
 	}
 
 	node.addEventListener("touchmove", onTouchMove, { passive: false });
@@ -471,7 +497,7 @@ function preventScrollWhilePainting(node: HTMLElement) {
 			{#each slots as currentMinute (currentMinute)}
 				<div role="row" class="contents">
 					<div
-						class="sticky left-0 z-10 flex items-center justify-end bg-white pr-2 text-[11px] text-[#b5b5b5] tabular-nums"
+						class="flex items-center justify-end bg-white pr-2 text-[11px] text-[#b5b5b5] tabular-nums"
 						role="rowheader"
 						id={rowId(idPrefix, currentMinute)}
 					>
@@ -504,17 +530,20 @@ function preventScrollWhilePainting(node: HTMLElement) {
 		clear one.
 	</p>
 
-	<!-- The empty state doubles as the help text: it answers "what do I do here"
-	     exactly when that question exists, and gets out of the way afterwards. -->
+	<!-- On desktop the empty state doubles as the help text and leaves once there
+	     is a mark. On touch it stays: a swipe on the grid paints instead of
+	     scrolling, and that is worth knowing every time, not only the first. -->
 	{#if gridState.selectedCount === 0}
-		<p class="mt-3 text-center text-[#b5b5b5] text-[11px]">
-			<span class="[@media(pointer:coarse)]:hidden">
-				Drag across to mark when you're free
-			</span>
-			<span class="hidden [@media(pointer:coarse)]:inline">
-				Tap or drag to mark · scroll from outside the grid
-			</span>
+		<p
+			class="mt-3 text-center text-[#b5b5b5] text-[11px] [@media(pointer:coarse)]:hidden"
+		>
+			Drag across to mark when you're free
 		</p>
 	{/if}
+	<p
+		class="mt-3 hidden text-center text-[#b5b5b5] text-[11px] [@media(pointer:coarse)]:block"
+	>
+		Tap or drag to mark · scroll from outside the grid
+	</p>
 </div>
 
