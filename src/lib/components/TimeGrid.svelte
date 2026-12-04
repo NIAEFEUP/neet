@@ -465,6 +465,7 @@ function preventScrollWhilePainting(node: HTMLElement) {
 				days={visibleDays}
 				startIndex={pageStart}
 				{idPrefix}
+				pageScroll
 			/>
 
 			{#each slots as currentMinute (currentMinute)}
