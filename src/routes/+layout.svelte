@@ -43,7 +43,7 @@ async function signOut() {
 {#if !isBare}
 <header
 	class="sticky top-0 z-40 border-b border-[#e8e8e8] bg-white/90 backdrop-blur-sm"
-	style="height: calc(3rem + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);"
+	style="height: var(--header-h); padding-top: env(safe-area-inset-top, 0px);"
 >
 	<div class="page-container flex h-full items-center justify-between">
 		<a
@@ -110,7 +110,7 @@ async function signOut() {
 	class={isHome ? "home-main" : undefined}
 	style:min-height={isHome
 		? undefined
-		: "calc(100dvh - 3rem - env(safe-area-inset-top, 0px))"}	style:padding-bottom={isHome ? undefined : "env(safe-area-inset-bottom, 0px)"}
+		: "calc(100dvh - var(--header-h))"}	style:padding-bottom={isHome ? undefined : "env(safe-area-inset-bottom, 0px)"}
 >
 	{@render children()}
 </main>

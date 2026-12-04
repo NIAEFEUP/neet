@@ -7,9 +7,9 @@ import type {
 } from "./types";
 
 /**
- * Corner radius of the selection, in px. Rows are 36px tall, so this is
- * comfortably round without reaching the 18px that would make a single slot a
- * pill. Paired with `corner-shape: squircle` on the cell.
+ * Corner radius of the selection, in px. Rows are 36px tall (28px on touch
+ * screens), so this is comfortably round without reaching the 14px that would
+ * make a single slot a pill. Paired with `corner-shape: squircle` on the cell.
  */
 const CELL_RADIUS_PX = 12;
 
@@ -42,16 +42,11 @@ export interface TimeGridStateOptions {
  * bindable prop), and this class reads and writes it through `getSelected` /
  * `setSelected`. That keeps exactly one source of truth, so an external reset
  * is reflected immediately without a sync effect.
- *
- * Touch needs one extra phase: a press is held still for a moment before it may
- * become a drag (see `setPressing`). Until then the gesture could still turn out
- * to be a scroll, and the cell shows the `pressing` affordance.
  */
 export class TimeGridState {
 	isDragging = $state(false);
 	dragStartCell = $state<CellCoord | null>(null);
 	dragEndCell = $state<CellCoord | null>(null);
-	pressingCell = $state<CellCoord | null>(null);
 
 	private getSelected: () => SelectedCells;
 	private setSelected: (selected: SelectedCells) => void;
@@ -130,21 +125,10 @@ export class TimeGridState {
 		return key ? this.selectionSet.has(key) : false;
 	}
 
-	isPressing(dayIndex: number, minute: number): boolean {
-		return (
-			this.pressingCell?.dayIndex === dayIndex &&
-			this.pressingCell?.minute === minute
-		);
-	}
-
 	getCellVisualState(dayIndex: number, minute: number): CellVisualState {
 		if (this.isInDragSelection(dayIndex, minute)) {
 			if (!this.paintMode) return "active-clearing";
 			return this.getMode() === "yes" ? "active-yes" : "active-maybe";
-		}
-
-		if (this.isPressing(dayIndex, minute)) {
-			return "pressing";
 		}
 
 		const mode = this.getCellMode(dayIndex, minute);
@@ -191,18 +175,8 @@ export class TimeGridState {
 		return `${top}px ${top}px ${bottom}px ${bottom}px`;
 	}
 
-	/**
-	 * Marks a cell as held, before the gesture is known to be a drag. Cleared on
-	 * release, on cancel, and as soon as the finger moves far enough that the
-	 * gesture is clearly a scroll.
-	 */
-	setPressing(coord: CellCoord | null): void {
-		this.pressingCell = coord;
-	}
-
 	/** Starts a drag at `coord`. Paint or erase follows from the rectangle it grows into. */
 	beginDrag(coord: CellCoord): void {
-		this.pressingCell = null;
 		this.isDragging = true;
 		this.dragStartCell = coord;
 		this.dragEndCell = coord;
@@ -228,7 +202,7 @@ export class TimeGridState {
 		this.resetGesture();
 	}
 
-	/** Paints or erases a single cell — what a tap becomes when it never grew into a drag. */
+	/** Paints or erases a single cell. The keyboard path (Enter, Space); taps go through the drag. */
 	toggleCell(coord: CellCoord): void {
 		this.beginDrag(coord);
 		this.endDrag();
@@ -268,7 +242,6 @@ export class TimeGridState {
 		this.isDragging = false;
 		this.dragStartCell = null;
 		this.dragEndCell = null;
-		this.pressingCell = null;
 	}
 
 	getSelectedISOStrings(): string[] {

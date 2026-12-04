@@ -8,20 +8,33 @@ interface Props {
 	startIndex: number;
 	/** Unique per grid instance, so two grids on a page never share ids. */
 	idPrefix: string;
+	/**
+	 * True when the page itself scrolls the grid, so the labels must stick under
+	 * the sticky site header. False inside a scroll box of the grid's own.
+	 */
+	pageScroll?: boolean;
 }
 
-let { days, startIndex, idPrefix }: Props = $props();
+let { days, startIndex, idPrefix, pageScroll = false }: Props = $props();
+
+let stickyTop = $derived(pageScroll ? "top-(--header-h)" : "top-0");
 </script>
 
 <!-- `contents` keeps the wrapper out of the CSS grid while giving assistive
      technology the row it needs. -->
 <div role="row" class="contents">
 	<!-- Corner spacer: keeps the sticky day labels aligned with the hour column. -->
-	<div class="sticky top-0 left-0 z-30 bg-white" aria-hidden="true"></div>
+	<div
+		class={["sticky left-0 z-30 bg-white", stickyTop]}
+		aria-hidden="true"
+	></div>
 	{#each days as day, index (day.getTime())}
 		{@const today = isTodayDate(day)}
 		<div
-			class="sticky top-0 z-20 flex items-center justify-center bg-white px-1 pb-2"
+			class={[
+				"sticky z-20 flex items-center justify-center bg-white px-1 pb-2",
+				stickyTop,
+			]}
 			role="columnheader"
 			id={columnId(idPrefix, startIndex + index)}
 		>

@@ -63,6 +63,10 @@
 	--page-gutter: 1rem;
 	--page-pad-top: 2rem;
 	--page-pad-bottom: 3rem;
+	/* The sticky site header, and everything that sticks or scrolls under it. */
+	--header-h: calc(3rem + env(safe-area-inset-top, 0px));
+	/* The iPhone home indicator strip, read by the grid's edge auto-scroll. */
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--shadow-x: 0;
 	--shadow-y: 1px;
 	--shadow-blur: 3px;
