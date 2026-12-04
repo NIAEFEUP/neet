@@ -32,6 +32,14 @@ import type {
  */
 const DAYS_PER_PAGE = 7;
 
+/**
+ * How close to the top or bottom of the visible grid a paint drag has to get
+ * before the page starts scrolling under it, and how fast it scrolls at the
+ * very edge. Speed ramps up linearly across the zone.
+ */
+const EDGE_SCROLL_ZONE_PX = 56;
+const EDGE_SCROLL_MAX_PX_PER_FRAME = 14;
+
 interface Props {
 	/** The day columns to render. ISO dates ('YYYY-MM-DD') or local `Date`s. */
 	dates: DayInput[];
@@ -120,6 +128,10 @@ let activePointerId: number | null = null;
 let ownsGesture = false;
 /** True while a touch press is in flight. Used to scope the context-menu guard. */
 let touchGesture = false;
+/** The grid the gesture started on, and where the pointer last was. */
+let gestureGrid: HTMLElement | null = null;
+let lastPoint = { x: 0, y: 0 };
+let edgeScrollFrame: number | null = null;
 
 const clamp = (value: number, min: number, max: number) =>
 	Math.min(max, Math.max(min, value));
@@ -128,6 +140,53 @@ function resetPointer() {
 	activePointerId = null;
 	ownsGesture = false;
 	touchGesture = false;
+	gestureGrid = null;
+	if (edgeScrollFrame !== null) {
+		cancelAnimationFrame(edgeScrollFrame);
+		edgeScrollFrame = null;
+	}
+}
+
+/**
+ * Scrolls the page while a paint drag is held near the top or bottom edge, so
+ * a block taller than the screen can be painted in one go. Runs every frame
+ * because the finger can sit still while the page moves under it, and the cell
+ * under it changes all the same.
+ */
+function edgeScroll() {
+	edgeScrollFrame = requestAnimationFrame(edgeScroll);
+	if (!gestureGrid) return;
+
+	// The day labels stick under the site header, so the visible top of the grid
+	// is their bottom edge, not the viewport's.
+	const header = gestureGrid.querySelector('[role="columnheader"]');
+	if (!header) return;
+	const headerRect = header.getBoundingClientRect();
+	const gridRect = gestureGrid.getBoundingClientRect();
+
+	let delta = 0;
+	const fromTop = lastPoint.y - headerRect.bottom;
+	const fromBottom = window.innerHeight - lastPoint.y;
+	// Only scroll toward grid that is actually hidden: when the labels are not
+	// stuck, the grid's top is already on screen and there is nothing above.
+	if (fromTop < EDGE_SCROLL_ZONE_PX && gridRect.top < headerRect.top - 1) {
+		delta = -speedFor(fromTop);
+	} else if (
+		fromBottom < EDGE_SCROLL_ZONE_PX &&
+		gridRect.bottom > window.innerHeight
+	) {
+		delta = speedFor(fromBottom);
+	}
+	if (delta === 0) return;
+
+	window.scrollBy(0, delta);
+	const coord = cellAt(lastPoint.x, lastPoint.y);
+	if (coord) gridState.updateDrag(coord);
+}
+
+function speedFor(distanceFromEdge: number): number {
+	const depth = clamp(1 - distanceFromEdge / EDGE_SCROLL_ZONE_PX, 0, 1);
+	return Math.ceil(depth * EDGE_SCROLL_MAX_PX_PER_FRAME);
 }
 
 function cellAt(x: number, y: number): CellCoord | null {
@@ -160,11 +219,16 @@ function handlePointerDown(event: PointerEvent) {
 	ownsGesture = true;
 	if (touchGesture) hapticTap();
 	gridState.beginDrag(coord);
+
+	gestureGrid = event.currentTarget as HTMLElement;
+	lastPoint = { x: event.clientX, y: event.clientY };
+	edgeScrollFrame = requestAnimationFrame(edgeScroll);
 }
 
 function handlePointerMove(event: PointerEvent) {
 	if (event.pointerId !== activePointerId) return;
 
+	lastPoint = { x: event.clientX, y: event.clientY };
 	const coord = cellAt(event.clientX, event.clientY);
 	if (coord) gridState.updateDrag(coord);
 }
@@ -377,9 +441,11 @@ function preventScrollWhilePainting(node: HTMLElement) {
 		     the page scrolls from outside the cells.
 		     Nothing caps a `1fr` column, so on a wide screen a two-day range turned
 		     each slot into a 7:1 plank. A capped column keeps every tile the same
-		     shape no matter how many days are on screen. -->
+		     shape no matter how many days are on screen.
+		     Rows are shorter on touch screens so a typical day fits on a phone
+		     without scrolling at all. -->
 		<div
-			class="grid select-none outline-none"
+			class="grid select-none auto-rows-[36px] outline-none [@media(pointer:coarse)]:auto-rows-[28px]"
 			role="grid"
 			tabindex="0"
 			aria-label={label}
@@ -387,7 +453,7 @@ function preventScrollWhilePainting(node: HTMLElement) {
 			aria-rowcount={slots.length + 1}
 			aria-colcount={visibleDays.length + 1}
 			aria-activedescendant={activeDescendant}
-			style="grid-template-columns: 44px repeat({visibleDays.length}, minmax(0, 120px)); grid-auto-rows: 36px; column-gap: 2px;"
+			style="grid-template-columns: 44px repeat({visibleDays.length}, minmax(0, 120px)); column-gap: 2px;"
 			onpointerdown={handlePointerDown}
 			oncontextmenu={handleContextMenu}
 			onfocus={handleGridFocus}

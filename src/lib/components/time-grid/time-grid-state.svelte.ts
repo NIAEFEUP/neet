@@ -7,9 +7,9 @@ import type {
 } from "./types";
 
 /**
- * Corner radius of the selection, in px. Rows are 36px tall, so this is
- * comfortably round without reaching the 18px that would make a single slot a
- * pill. Paired with `corner-shape: squircle` on the cell.
+ * Corner radius of the selection, in px. Rows are 36px tall (28px on touch
+ * screens), so this is comfortably round without reaching the 14px that would
+ * make a single slot a pill. Paired with `corner-shape: squircle` on the cell.
  */
 const CELL_RADIUS_PX = 12;
 
