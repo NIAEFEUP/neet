@@ -41,8 +41,8 @@ const EDGE_SCROLL_ZONE_PX = 56;
 const EDGE_SCROLL_MAX_PX_PER_FRAME = 14;
 
 /**
- * How far a press has to travel before it can scroll the page. A finger
- * wobbles a pixel or two during a tap, and a tap must never scroll.
+ * How far a press has to travel before it counts as a drag. A finger wobbles a
+ * pixel or two during a tap, and a tap must never scroll or mark a second cell.
  */
 const DRAG_SLOP_PX = 6;
 
@@ -257,6 +257,9 @@ function handlePointerMove(event: PointerEvent) {
 	gestureMoved ||=
 		Math.hypot(lastPoint.x - startPoint.x, lastPoint.y - startPoint.y) >
 		DRAG_SLOP_PX;
+	// A tap that wobbles across a cell boundary must still mark one cell.
+	if (!gestureMoved) return;
+
 	const coord = cellAt(event.clientX, event.clientY);
 	if (coord) gridState.updateDrag(coord);
 }
