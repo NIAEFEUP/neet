@@ -164,10 +164,11 @@ async function openAnswer() {
 	view = "answer";
 
 	// On a phone the calendar is painted with the finger, so the page can only be
-	// scrolled from outside it. Frame the controls and the calendar right away.
+	// scrolled from outside it. Frame the form right away, from its heading down
+	// so the Save and Responses buttons stay on screen.
 	if (!matchMedia("(pointer: coarse)").matches) return;
 	await tick();
-	document.getElementById("answer-controls")?.scrollIntoView({
+	document.getElementById("availability-heading")?.scrollIntoView({
 		block: "start",
 		behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
 			? "auto"
@@ -545,7 +546,7 @@ onMount(() => {
 						<div>
 							<h2
 								id="availability-heading"
-								class="font-semibold text-2xl tracking-tight"
+								class="scroll-mt-[calc(var(--header-h)+1rem)] font-semibold text-2xl tracking-tight"
 							>
 								{answerHeading}
 							</h2>
@@ -583,10 +584,7 @@ onMount(() => {
 						</div>
 					</div>
 
-					<div
-						id="answer-controls"
-						class="mt-5 flex scroll-mt-[calc(var(--header-h)+1rem)] flex-wrap items-end gap-x-5 gap-y-4"
-					>
+					<div class="mt-5 flex flex-wrap items-end gap-x-5 gap-y-4">
 						<div class="w-full space-y-1.5 sm:w-52">
 							<span
 								class="font-medium text-[11px] text-muted-foreground uppercase tracking-wide"

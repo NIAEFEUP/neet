@@ -40,6 +40,12 @@ const DAYS_PER_PAGE = 7;
 const EDGE_SCROLL_ZONE_PX = 56;
 const EDGE_SCROLL_MAX_PX_PER_FRAME = 14;
 
+/**
+ * How far a press has to travel before it can scroll the page. A finger
+ * wobbles a pixel or two during a tap, and a tap must never scroll.
+ */
+const DRAG_SLOP_PX = 6;
+
 interface Props {
 	/** The day columns to render. ISO dates ('YYYY-MM-DD') or local `Date`s. */
 	dates: DayInput[];
@@ -131,8 +137,11 @@ let touchGesture = false;
 let gestureGrid: HTMLElement | null = null;
 let gestureHeader: Element | null = null;
 let safeBottom = 0;
-/** Where the pointer last was. */
+/** Where the press landed, and where the pointer last was. */
+let startPoint = { x: 0, y: 0 };
 let lastPoint = { x: 0, y: 0 };
+/** True once the press has travelled far enough to be a drag, not a tap. */
+let gestureMoved = false;
 let edgeScrollFrame: number | null = null;
 
 const clamp = (value: number, min: number, max: number) =>
@@ -143,6 +152,7 @@ function resetPointer() {
 	touchGesture = false;
 	gestureGrid = null;
 	gestureHeader = null;
+	gestureMoved = false;
 	if (edgeScrollFrame !== null) {
 		cancelAnimationFrame(edgeScrollFrame);
 		edgeScrollFrame = null;
@@ -161,7 +171,7 @@ onDestroy(resetPointer);
  */
 function edgeScroll() {
 	edgeScrollFrame = requestAnimationFrame(edgeScroll);
-	if (!gestureGrid || !gestureHeader) return;
+	if (!gestureMoved || !gestureGrid || !gestureHeader) return;
 
 	// The day labels stick under the site header, so the visible top of the grid
 	// is their bottom edge, not the viewport's. At the bottom, the iPhone home
@@ -227,12 +237,16 @@ function handlePointerDown(event: PointerEvent) {
 	gridState.beginDrag(coord);
 
 	gestureGrid = event.currentTarget as HTMLElement;
+	// Without capture, a mouse released outside the window never reports
+	// `pointerup`, and the edge scroll would keep running and painting.
+	gestureGrid.setPointerCapture(event.pointerId);
 	gestureHeader = gestureGrid.querySelector('[role="columnheader"]');
 	safeBottom =
 		Number.parseFloat(
 			getComputedStyle(gestureGrid).getPropertyValue("--safe-bottom"),
 		) || 0;
-	lastPoint = { x: event.clientX, y: event.clientY };
+	startPoint = { x: event.clientX, y: event.clientY };
+	lastPoint = startPoint;
 	edgeScrollFrame = requestAnimationFrame(edgeScroll);
 }
 
@@ -240,6 +254,9 @@ function handlePointerMove(event: PointerEvent) {
 	if (event.pointerId !== activePointerId) return;
 
 	lastPoint = { x: event.clientX, y: event.clientY };
+	gestureMoved ||=
+		Math.hypot(lastPoint.x - startPoint.x, lastPoint.y - startPoint.y) >
+		DRAG_SLOP_PX;
 	const coord = cellAt(event.clientX, event.clientY);
 	if (coord) gridState.updateDrag(coord);
 }
@@ -460,6 +477,12 @@ function preventScrollWhilePainting(node: HTMLElement) {
 			There are no dates to show for this event.
 		</p>
 	{:else}
+		<p
+			class="mb-3 hidden text-[#6b6b6b] text-[11px] [@media(pointer:coarse)]:block"
+		>
+			Tap or drag to mark · scroll from outside the grid
+		</p>
+
 		<!-- No card, no canvas, no gutter: the grid sits on the page. What separated
 		     tiles before was a 2px gap on every edge — 170-odd little voids. Now the
 		     only structure is the row rules, and the only colour is what you chose.
@@ -530,9 +553,8 @@ function preventScrollWhilePainting(node: HTMLElement) {
 		clear one.
 	</p>
 
-	<!-- On desktop the empty state doubles as the help text and leaves once there
-	     is a mark. On touch it stays: a swipe on the grid paints instead of
-	     scrolling, and that is worth knowing every time, not only the first. -->
+	<!-- With a mouse the empty state doubles as the help text and leaves once
+	     there is a mark. Below the grid, so leaving does not shift the rows. -->
 	{#if gridState.selectedCount === 0}
 		<p
 			class="mt-3 text-center text-[#b5b5b5] text-[11px] [@media(pointer:coarse)]:hidden"
@@ -540,10 +562,5 @@ function preventScrollWhilePainting(node: HTMLElement) {
 			Drag across to mark when you're free
 		</p>
 	{/if}
-	<p
-		class="mt-3 hidden text-center text-[#b5b5b5] text-[11px] [@media(pointer:coarse)]:block"
-	>
-		Tap or drag to mark · scroll from outside the grid
-	</p>
 </div>
 
