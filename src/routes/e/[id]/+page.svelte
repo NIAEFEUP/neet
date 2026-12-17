@@ -6,7 +6,7 @@ import ClockIcon from "@lucide/svelte/icons/clock";
 import LinkIcon from "@lucide/svelte/icons/link";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 import type { SubmitFunction } from "@sveltejs/kit";
-import { onDestroy, onMount, untrack } from "svelte";
+import { onDestroy, onMount, tick, untrack } from "svelte";
 import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import type { CellMode, PublicResponse, SelectedCells, SlotBlock } from "$lib";
@@ -157,11 +157,23 @@ function markDirty() {
 	saved = false;
 }
 
-function openAnswer() {
+async function openAnswer() {
 	saved = false;
 	hoveredResponseId = null;
 	clearSlotSelection();
 	view = "answer";
+
+	// On a phone the calendar is painted with the finger, so the page can only be
+	// scrolled from outside it. Frame the form right away, from its heading down
+	// so the Save and Responses buttons stay on screen.
+	if (!matchMedia("(pointer: coarse)").matches) return;
+	await tick();
+	document.getElementById("availability-heading")?.scrollIntoView({
+		block: "start",
+		behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+			? "auto"
+			: "smooth",
+	});
 }
 
 function closeAnswer() {
@@ -534,7 +546,7 @@ onMount(() => {
 						<div>
 							<h2
 								id="availability-heading"
-								class="font-semibold text-2xl tracking-tight"
+								class="scroll-mt-[calc(var(--header-h)+1rem)] font-semibold text-2xl tracking-tight"
 							>
 								{answerHeading}
 							</h2>

@@ -41,8 +41,10 @@ let {
 	</button>
 {/snippet}
 
-<!-- One bar of chrome, no divider: spacing does the separating. -->
-<div class="mb-3 flex items-center justify-between gap-3">
+<!-- One bar of chrome, no divider: spacing does the separating. The minimum
+     height is the arrows', so "Clear" appearing with the first mark does not push
+     the grid down under the pointer. -->
+<div class="mb-3 flex min-h-7 items-center justify-between gap-3">
 	<div class="flex items-center gap-1">
 		{#if showNavigation}
 			{@render navButton("‹", "Previous days", canGoPrevious, onPrevious)}

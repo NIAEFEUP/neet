@@ -21,8 +21,6 @@ export type CellMode = "yes" | "maybe";
 
 export type CellVisualState =
 	| "idle"
-	/** Held down, before a long-press has been confirmed into a drag. */
-	| "pressing"
 	/** The drag is applying the current brush. */
 	| "active-yes"
 	| "active-maybe"
