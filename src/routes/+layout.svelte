@@ -34,7 +34,7 @@ async function signOut() {
 
 <a
 	href="#main-content"
-	class="fixed top-3 left-3 z-50 -translate-y-24 rounded-md bg-[#0a0a0a] px-4 py-2 font-medium text-sm text-white transition-transform duration-150 ease-[var(--ease-out)] focus:translate-y-0"
+	class="fixed top-3 left-3 z-50 -translate-y-24 rounded-md bg-[#0a0a0a] px-4 py-2 font-medium text-sm text-white focus:translate-y-0"
 >
 	Skip to content
 </a>

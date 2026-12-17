@@ -2,6 +2,7 @@
 import {
 	type DateValue,
 	getLocalTimeZone,
+	isSameDay,
 	parseDate,
 	today,
 } from "@internationalized/date";
@@ -18,6 +19,7 @@ import {
 	DEFAULT_TIME_WINDOW,
 	formatTime,
 	MINUTES_PER_DAY,
+	MultiDateCalendar,
 	parseTime,
 	SLOT_MINUTES,
 } from "$lib";
@@ -25,17 +27,11 @@ import { Button } from "$lib/components/ui/button";
 import { ColorPicker } from "$lib/components/ui/color-picker";
 import { Input } from "$lib/components/ui/input";
 import { Label } from "$lib/components/ui/label";
-import { RangeCalendar } from "$lib/components/ui/range-calendar";
 import * as Select from "$lib/components/ui/select";
 import { Textarea } from "$lib/components/ui/textarea";
 import type { ActionData } from "./$types";
 
 let { form } = $props<{ form: ActionData }>();
-
-type DateRange = {
-	start: DateValue | undefined;
-	end: DateValue | undefined;
-};
 
 function parseISODate(value: string | null | undefined): DateValue | undefined {
 	if (!value) return undefined;
@@ -51,11 +47,13 @@ function initialTimezone() {
 	return form?.timezone ?? "Europe/Lisbon";
 }
 
-function initialRange(): DateRange {
-	return {
-		start: parseISODate(form?.startDate),
-		end: parseISODate(form?.endDate),
-	};
+function initialSelectedDates(): DateValue[] {
+	const dates: unknown[] = Array.isArray(form?.dates) ? form.dates : [];
+
+	return dates
+		.filter((date): date is string => typeof date === "string")
+		.map(parseISODate)
+		.filter((date): date is DateValue => date !== undefined);
 }
 
 function initialTimeWindow(): number[] {
@@ -120,9 +118,18 @@ let eventDescription = $state(untrack(() => form?.description ?? ""));
 
 let isSubmitting = $state(false);
 let dateError = $state("");
-let range = $state<DateRange>(initialRange());
+let selectedDates = $state<DateValue[]>(untrack(initialSelectedDates));
 
+const MAX_SELECTED_DAYS = 30;
 const minDate = today(getLocalTimeZone());
+
+const sortedSelectedDates = $derived(
+	[...selectedDates].sort((a, b) => a.compare(b)),
+);
+
+$effect(() => {
+	if (selectedDates.length > 0) dateError = "";
+});
 
 const hasColor = $derived(eventColor !== "");
 const previewIsLight = $derived(!hasColor || isLightColor(eventColor));
@@ -136,7 +143,8 @@ const previewMutedClass = $derived(
 );
 
 const previewDateLabel = $derived.by(() => {
-	if (!range.start || !range.end) return "Select dates";
+	const dates = sortedSelectedDates;
+	if (dates.length === 0) return "Select dates";
 
 	const format = (date: DateValue) =>
 		new Date(`${date.toString()}T00:00:00`).toLocaleDateString("en-US", {
@@ -145,9 +153,16 @@ const previewDateLabel = $derived.by(() => {
 			year: "numeric",
 		});
 
-	const first = format(range.start);
-	const last = format(range.end);
-	return first === last ? first : `${first} – ${last}`;
+	if (dates.length === 1) return format(dates[0]);
+
+	const contiguous = dates.every(
+		(date, index) =>
+			index === 0 || isSameDay(date, dates[index - 1].add({ days: 1 })),
+	);
+
+	return contiguous
+		? `${format(dates[0])} – ${format(dates[dates.length - 1])}`
+		: `${dates.length} days selected`;
 });
 
 const previewTimeLabel = $derived.by(() => {
@@ -172,14 +187,10 @@ onMount(() => {
 	selectedTimezone = localTimezone;
 });
 
-function handleRangeChange(next: DateRange) {
-	if (next.start && next.end) dateError = "";
-}
-
 const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
-	if (!formData.get("startDate") || !formData.get("endDate")) {
+	if (formData.getAll("dates").length === 0) {
 		cancel();
-		dateError = "Select both a start and an end date.";
+		dateError = "Select at least one day.";
 		return;
 	}
 
@@ -224,8 +235,9 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 		style:--accent="color-mix(in oklab, var(--primary) 18%, var(--background))"
 	>
 		<input type="hidden" name="eventColor" value={eventColor} />
-		<input type="hidden" name="startDate" value={range.start?.toString() ?? ""} />
-		<input type="hidden" name="endDate" value={range.end?.toString() ?? ""} />
+		{#each sortedSelectedDates as date (date.toString())}
+			<input type="hidden" name="dates" value={date.toString()} />
+		{/each}
 
 		<div
 			class={`relative rounded-xl border bg-card px-5 py-7 transition-[background-color,border-color] duration-[220ms] ease-[cubic-bezier(0.4,0,0.2,1)] sm:px-7 sm:py-8 ${hasColor ? "border-transparent" : "border-border"}`}
@@ -329,19 +341,31 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 			<div
 				class="grid gap-5 md:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] md:gap-8 lg:gap-10"
 			>
-				<div class="space-y-2.5">
+				<div class="min-w-0 space-y-2.5">
 					<p class="text-sm font-medium">Dates</p>
-					<RangeCalendar
-						bind:value={range}
-						onValueChange={handleRangeChange}
+					<MultiDateCalendar
+						bind:value={selectedDates}
 						minValue={minDate}
-						maxDays={30}
+						maxDays={MAX_SELECTED_DAYS}
 						calendarLabel="Event dates"
 						class="mx-auto w-fit md:mx-0"
 					/>
-					{#if dateError}
-						<p class="text-sm text-destructive" role="alert">{dateError}</p>
-					{/if}
+					<p
+						class={[
+							"min-h-5 text-xs",
+							dateError ? "text-destructive" : "text-muted-foreground",
+						]}
+						role={dateError ? "alert" : undefined}
+						aria-live="polite"
+					>
+						{#if dateError}
+							{dateError}
+						{:else if selectedDates.length === 0}
+							Pick days or drag to paint.
+						{:else}
+							{selectedDates.length} of {MAX_SELECTED_DAYS} days selected
+						{/if}
+					</p>
 				</div>
 
 				<div class="space-y-5">
