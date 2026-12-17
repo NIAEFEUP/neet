@@ -52,9 +52,8 @@ function formatMonth(date: DateValue) {
 		{monthFormat}
 		value={month.month}
 		onchange={(e) => {
-			if (!placeholder) return;
 			const v = Number.parseInt(e.currentTarget.value);
-			const newPlaceholder = placeholder.set({ month: v });
+			const newPlaceholder = month.set({ month: v });
 			placeholder = newPlaceholder.subtract({ months: monthIndex });
 		}}
 	/>
@@ -69,13 +68,9 @@ function formatMonth(date: DateValue) {
 	{@render YearSelect()}
 {:else if captionLayout === "dropdown-months"}
 	{@render MonthSelect()}
-	{#if placeholder}
-		{formatYear(placeholder)}
-	{/if}
+	{formatYear(month)}
 {:else if captionLayout === "dropdown-years"}
-	{#if placeholder}
-		{formatMonth(placeholder)}
-	{/if}
+	{formatMonth(month)}
 	{@render YearSelect()}
 {:else}
 	{formatMonth(month)} {formatYear(month)}

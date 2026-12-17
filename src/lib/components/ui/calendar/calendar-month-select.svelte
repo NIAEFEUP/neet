@@ -24,7 +24,14 @@ let {
 		{...restProps}
 	>
 		{#snippet child({ props, monthItems, selectedMonthItem })}
-			<select {...props} {value} {onchange}>
+			<select
+				{...props}
+				{value}
+				onchange={(event) => {
+					(props.onchange as ((event: Event) => void) | undefined)?.(event);
+					onchange?.(event);
+				}}
+			>
 				{#each monthItems as monthItem (monthItem.value)}
 					<option
 						value={monthItem.value}

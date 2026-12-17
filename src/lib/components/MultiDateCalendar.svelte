@@ -8,7 +8,7 @@ import {
 	parseDate,
 	today,
 } from "@internationalized/date";
-import { onDestroy } from "svelte";
+import { onDestroy, tick } from "svelte";
 import { Calendar, Day as CalendarDay } from "$lib/components/ui/calendar";
 import { cn } from "$lib/utils.js";
 
@@ -141,31 +141,25 @@ function previewFor(current: Press, hover: DateValue): DateValue[] {
 }
 
 /**
- * Bits UI follows the last selected date when the value changes. Keep the
- * visible month in place by putting days from the current view last, so
- * clicking a leading/trailing day never flips the calendar to another month.
+ * Bits UI follows the last selected date when the value changes. Restore the
+ * placeholder's month after that sync so clicking a leading/trailing day never
+ * flips the calendar, even when no selected day belongs to the visible month.
  */
-function orderForViewport(dates: DateValue[]): DateValue[] {
+let viewRestoreToken = 0;
+
+function setValuePreservingView(dates: DateValue[]) {
 	const view = placeholder;
-	if (!view || dates.length === 0) return dates;
+	value = dates.slice(0, maxSelection);
 
-	const last = dates[dates.length - 1];
-	if (isSameMonth(last, view)) return dates;
+	if (!view) return;
 
-	let fallbackIndex = -1;
-	for (let index = dates.length - 1; index >= 0; index -= 1) {
-		if (isSameMonth(dates[index], view)) {
-			fallbackIndex = index;
-			break;
+	const token = ++viewRestoreToken;
+	void tick().then(() => {
+		if (token !== viewRestoreToken) return;
+		if (placeholder && !isSameMonth(placeholder, view)) {
+			placeholder = view;
 		}
-	}
-
-	if (fallbackIndex === -1) return dates;
-
-	const ordered = [...dates];
-	const [fallback] = ordered.splice(fallbackIndex, 1);
-	ordered.push(fallback);
-	return ordered;
+	});
 }
 
 /**
@@ -219,7 +213,7 @@ function applyValue(next: DateValue[] | undefined) {
 	// Clicks at the limit are stopped before they reach the calendar, but keep
 	// this guard for keyboard/programmatic changes. Bits UI appends new days,
 	// so truncating drops the attempted 31st day rather than an older one.
-	value = orderForViewport(dates.slice(0, maxSelection));
+	setValuePreservingView(dates);
 }
 
 function findDayAt(x: number, y: number) {
@@ -350,7 +344,7 @@ function handlePointerUp(event: PointerEvent) {
 	if (!current || event.pointerId !== current.pointerId) return;
 
 	if (current.moved && paintPreview) {
-		value = orderForViewport(paintPreview.slice(0, maxSelection));
+		setValuePreservingView(paintPreview);
 		suppressClick = true;
 		// Some browsers do not emit a click after a drag. Re-arm on a
 		// timer as well so a stray click can never be swallowed later.
