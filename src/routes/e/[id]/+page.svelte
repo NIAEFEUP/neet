@@ -12,6 +12,7 @@ import { page } from "$app/state";
 import type { CellMode, PublicResponse, SelectedCells, SlotBlock } from "$lib";
 import {
 	AvailabilityResponses,
+	areConsecutiveDays,
 	MINUTES_PER_DAY,
 	normalizeDays,
 	parseTime,
@@ -135,7 +136,11 @@ const dateLabel = $derived.by(() => {
 		});
 
 	const first = format(days[0]);
+	if (days.length === 1) return first;
+
 	const last = format(days[days.length - 1]);
+	if (!areConsecutiveDays(days)) return `${days.length} days selected`;
+
 	return first === last ? first : `${first} – ${last}`;
 });
 

@@ -146,19 +146,51 @@ function previewFor(current: Press, hover: DateValue): DateValue[] {
  * flips the calendar, even when no selected day belongs to the visible month.
  */
 let viewRestoreToken = 0;
+let calendarRef = $state<HTMLDivElement | null>(null);
+
+function focusedDayValue(): string | null {
+	const root = calendarRef;
+	const active = document.activeElement;
+	if (!root || !(active instanceof HTMLElement)) return null;
+	if (!root.contains(active)) return null;
+
+	const day = active.closest<HTMLElement>("[data-bits-day]");
+	if (!day || !root.contains(day)) return null;
+
+	return day.getAttribute("data-value");
+}
+
+function focusWasLost(): boolean {
+	const active = document.activeElement;
+	return (
+		active === null ||
+		active === document.body ||
+		active === document.documentElement
+	);
+}
 
 function setValuePreservingView(dates: DateValue[]) {
 	const view = placeholder;
+	const focusedDay = view ? focusedDayValue() : null;
 	value = dates.slice(0, maxSelection);
 
+	const token = ++viewRestoreToken;
 	if (!view) return;
 
-	const token = ++viewRestoreToken;
-	void tick().then(() => {
+	void tick().then(async () => {
 		if (token !== viewRestoreToken) return;
 		if (placeholder && !isSameMonth(placeholder, view)) {
 			placeholder = view;
 		}
+
+		if (!focusedDay) return;
+		await tick();
+		if (token !== viewRestoreToken || !focusWasLost()) return;
+
+		const day = calendarRef?.querySelector<HTMLElement>(
+			`[data-bits-day][data-value="${CSS.escape(focusedDay)}"]`,
+		);
+		day?.focus({ preventScroll: true });
 	});
 }
 
@@ -413,6 +445,7 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 </script>
 
 <Calendar
+	bind:ref={calendarRef}
 	type="multiple"
 	bind:value
 	onValueChange={applyValue}

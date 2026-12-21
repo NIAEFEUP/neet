@@ -108,8 +108,31 @@ export function parseTime(value?: string | null): number | null {
 }
 
 /**
+ * Whether `days` are in order with no gaps between adjacent days. Empty and
+ * single-day lists are trivially consecutive.
+ */
+export function areConsecutiveDays(days: Date[]): boolean {
+	return days.every((day, index) => {
+		if (index === 0) return true;
+
+		const previous = days[index - 1];
+		const next = new Date(
+			previous.getFullYear(),
+			previous.getMonth(),
+			previous.getDate() + 1,
+		);
+		return (
+			day.getFullYear() === next.getFullYear() &&
+			day.getMonth() === next.getMonth() &&
+			day.getDate() === next.getDate()
+		);
+	});
+}
+
+/**
  * Formats a range of days as a short label, e.g. 'Oct 14 – 20', collapsing the
- * month when the range stays inside one.
+ * month when the range stays inside one. Sparse selections fall back to a day
+ * count so the label never implies days that are not included.
  */
 export function formatDayRange(days: Date[]): string {
 	if (days.length === 0) return "";
@@ -118,6 +141,12 @@ export function formatDayRange(days: Date[]): string {
 	const last = days[days.length - 1];
 	const month = (date: Date) =>
 		date.toLocaleDateString("en-US", { month: "short" });
+
+	if (days.length === 1) {
+		return `${month(first)} ${first.getDate()}`;
+	}
+
+	if (!areConsecutiveDays(days)) return `${days.length} days`;
 
 	if (
 		first.getMonth() === last.getMonth() &&
