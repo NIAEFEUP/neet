@@ -16,7 +16,7 @@ let {
 	<InputGroup.Root class="bg-input/30 border-input/30 h-10! rounded-lg! shadow-none! *:data-[slot=input-group-addon]:pl-2! sm:h-8!">
 		<CommandPrimitive.Input
 			{value}
-			data-slot="command-input"
+			data-command-input=""
 			class={cn(
 				"w-full text-base outline-hidden disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
 				className
