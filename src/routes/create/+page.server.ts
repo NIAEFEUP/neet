@@ -1,6 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { Temporal } from "temporal-polyfill";
 import { parseTime } from "$lib/components/time-grid/date-utils";
+import { MAX_CO_CREATORS } from "$lib/members";
 import { db } from "../../prisma/db";
 import type { Actions } from "./$types";
 
@@ -13,7 +14,8 @@ const START_TIME_PATTERN = /^([01]\d|2[0-3]):(00|30)$/;
 const END_TIME_PATTERN = /^(?:([01]\d|2[0-3]):(00|30)|24:00)$/;
 
 export const actions = {
-	default: async ({ request }) => {
+	default: async ({ request, locals }) => {
+		const user = locals.user;
 		const data = await request.formData();
 		const titleStr = data.get("title")?.toString().trim() ?? "";
 		const dateStrs = data
@@ -29,6 +31,14 @@ export const actions = {
 				: "";
 		const startTimeStr = data.get("startTime")?.toString().trim() || null;
 		const endTimeStr = data.get("endTime")?.toString().trim() || null;
+		const creatorIds = [
+			...new Set(
+				data
+					.getAll("creatorIds")
+					.map((id) => id.toString().trim())
+					.filter(Boolean),
+			),
+		].filter((id) => id !== user?.id);
 
 		const formData = {
 			title: titleStr,
@@ -38,7 +48,16 @@ export const actions = {
 			startTime: startTimeStr,
 			endTime: endTimeStr,
 			timezone: timezoneStr,
+			creatorIds,
 		};
+
+		if (!user) {
+			return fail(401, {
+				...formData,
+				success: false,
+				message: "Sign in again to create an event.",
+			});
+		}
 
 		if (!titleStr || dateStrs.length === 0 || !timezoneStr) {
 			return fail(400, {
@@ -132,21 +151,57 @@ export const actions = {
 			});
 		}
 
+		if (creatorIds.length > MAX_CO_CREATORS) {
+			return fail(400, {
+				...formData,
+				success: false,
+				message: `Events can have at most ${MAX_CO_CREATORS} co-creators.`,
+			});
+		}
+
 		let id = "";
 		let success = false;
 		let attempts = 0;
 
 		try {
+			if (creatorIds.length > 0) {
+				const found = await db.orm.public.User.where((member) =>
+					member.id.in(creatorIds),
+				)
+					.select("id")
+					.all();
+
+				if (found.length !== creatorIds.length) {
+					return fail(400, {
+						...formData,
+						success: false,
+						message:
+							"One or more selected creators no longer exist. Pick them again.",
+					});
+				}
+			}
+
 			while (!success && attempts < 5) {
 				// We still use a small retry loop in case UUIDv7 generation collides on the same millisecond (extremely rare but good practice)
 				try {
-					const event = await db.orm.public.Event.create({
-						title: titleStr,
-						description: descriptionStr ? descriptionStr : null,
-						timezone: timezoneStr,
-						proposedDates,
-						startTime: startTimeStr,
-						endTime: endTimeStr,
+					const event = await db.transaction(async (tx) => {
+						const created = await tx.orm.public.Event.create({
+							title: titleStr,
+							description: descriptionStr ? descriptionStr : null,
+							timezone: timezoneStr,
+							proposedDates,
+							startTime: startTimeStr,
+							endTime: endTimeStr,
+						});
+
+						for (const creatorId of [user.id, ...creatorIds]) {
+							await tx.orm.public.EventCreator.create({
+								eventId: created.id,
+								userId: creatorId,
+							});
+						}
+
+						return created;
 					});
 					id = event.id;
 					success = true;
