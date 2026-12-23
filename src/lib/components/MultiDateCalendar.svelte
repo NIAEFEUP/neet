@@ -99,23 +99,26 @@ function previewFor(current: Press, hover: DateValue): DateValue[] {
 			result.push(date);
 		};
 
-		// Keep everything outside the run being resized.
-		for (const date of current.base) {
-			if (date.compare(runStart) < 0 || date.compare(current.anchor) > 0) {
-				add(date);
-			}
-		}
-
 		// Follow the grabbed endpoint forward; dragging behind the run start
-		// removes the run entirely.
+		// removes the run entirely. Build the resized run first so newly painted
+		// days are kept when the selection is already at the cap.
 		if (hover.compare(runStart) >= 0) {
 			for (const date of datesBetween(runStart, hover)) {
+				if (result.length >= maxSelection) break;
 				if (!isSelectable(date)) continue;
 				add(date);
 			}
 		}
 
-		return result.slice(0, maxSelection);
+		// Fill any remaining slots with the dates outside the run being resized.
+		for (const date of current.base) {
+			if (result.length >= maxSelection) break;
+			if (date.compare(runStart) < 0 || date.compare(current.anchor) > 0) {
+				add(date);
+			}
+		}
+
+		return result;
 	}
 
 	if (current.mode === "remove") {
