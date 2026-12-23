@@ -18,6 +18,8 @@ interface Props {
 	placeholder?: DateValue;
 	minValue?: DateValue;
 	maxDays?: number;
+	onDatesTrimmed?: (dates: DateValue[]) => void;
+	onInteractionStart?: () => void;
 	calendarLabel?: string;
 	class?: string;
 }
@@ -27,6 +29,8 @@ let {
 	placeholder = $bindable(),
 	minValue,
 	maxDays = 30,
+	onDatesTrimmed,
+	onInteractionStart,
 	calendarLabel = "Dates",
 	class: className,
 }: Props = $props();
@@ -149,7 +153,14 @@ function previewFor(current: Press, hover: DateValue): DateValue[] {
  * flips the calendar, even when no selected day belongs to the visible month.
  */
 let viewRestoreToken = 0;
+/** The visible view before an interaction, captured before Bits UI can move it. */
+let interactionView: DateValue | undefined;
 let calendarRef = $state<HTMLDivElement | null>(null);
+
+function rememberViewBeforeInteraction() {
+	onInteractionStart?.();
+	interactionView = placeholder;
+}
 
 function focusedDayValue(): string | null {
 	const root = calendarRef;
@@ -173,7 +184,8 @@ function focusWasLost(): boolean {
 }
 
 function setValuePreservingView(dates: DateValue[]) {
-	const view = placeholder;
+	const view = interactionView ?? placeholder;
+	interactionView = undefined;
 	const focusedDay = view ? focusedDayValue() : null;
 	value = dates.slice(0, maxSelection);
 
@@ -193,7 +205,21 @@ function setValuePreservingView(dates: DateValue[]) {
 		const day = calendarRef?.querySelector<HTMLElement>(
 			`[data-bits-day][data-value="${CSS.escape(focusedDay)}"]`,
 		);
-		day?.focus({ preventScroll: true });
+		if (day && !day.hasAttribute("data-outside-visible-months")) {
+			day.focus({ preventScroll: true });
+			return;
+		}
+
+		// Bits UI omits outside-month cells from its arrow-key order, so restore
+		// focus to an in-month cell when the focused day is outside the view.
+		const fallback =
+			calendarRef?.querySelector<HTMLElement>(
+				"[data-bits-day][data-focused]:not([data-outside-visible-months])",
+			) ??
+			calendarRef?.querySelector<HTMLElement>(
+				'[data-bits-day]:not([data-outside-visible-months]):not([data-disabled])[tabindex="0"]',
+			);
+		fallback?.focus({ preventScroll: true });
 	});
 }
 
@@ -273,6 +299,8 @@ function findDayAt(x: number, y: number) {
 function handlePointerDown(event: PointerEvent) {
 	if (press) return;
 	if (event.pointerType === "mouse" && event.button !== 0) return;
+
+	rememberViewBeforeInteraction();
 
 	// A fresh press re-arms click handling after a previous drag.
 	suppressClick = false;
@@ -379,7 +407,20 @@ function handlePointerUp(event: PointerEvent) {
 	if (!current || event.pointerId !== current.pointerId) return;
 
 	if (current.moved && paintPreview) {
-		setValuePreservingView(paintPreview);
+		const next = paintPreview;
+		setValuePreservingView(next);
+
+		if (onDatesTrimmed && current.mode === "resize" && current.runStart) {
+			const runStart = current.runStart;
+			const kept = new Set(next.map(key));
+			const dropped = current.base.filter(
+				(date) =>
+					(date.compare(runStart) < 0 || date.compare(current.anchor) > 0) &&
+					!kept.has(key(date)),
+			);
+			if (dropped.length > 0) onDatesTrimmed(dropped);
+		}
+
 		suppressClick = true;
 		// Some browsers do not emit a click after a drag. Re-arm on a
 		// timer as well so a stray click can never be swallowed later.
@@ -405,6 +446,8 @@ function handleClickCapture(event: MouseEvent) {
 		return;
 	}
 
+	rememberViewBeforeInteraction();
+
 	if (value.length < maxSelection) return;
 
 	const day = (event.target as HTMLElement | null)?.closest<HTMLElement>(
@@ -418,6 +461,10 @@ function handleClickCapture(event: MouseEvent) {
 		event.preventDefault();
 		event.stopPropagation();
 	}
+}
+
+function handleKeyDownCapture() {
+	rememberViewBeforeInteraction();
 }
 
 function preventSelection(event: Event) {
@@ -467,6 +514,7 @@ onDestroy(() => clearTimeout(suppressClickTimer));
 	onpointermove={handleCalendarPointerMove}
 	onpointerleave={handleCalendarPointerLeave}
 	onclickcapture={handleClickCapture}
+	onkeydowncapture={handleKeyDownCapture}
 >
 	{#snippet day({ day })}
 		{@const selected = selectedKeys.has(key(day))}

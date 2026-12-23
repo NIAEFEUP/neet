@@ -118,10 +118,27 @@ let eventDescription = $state(untrack(() => form?.description ?? ""));
 
 let isSubmitting = $state(false);
 let dateError = $state("");
+let dateNotice = $state("");
 let selectedDates = $state<DateValue[]>(untrack(initialSelectedDates));
 
 const MAX_SELECTED_DAYS = 30;
 const minDate = today(getLocalTimeZone());
+
+function handleInteractionStart() {
+	dateNotice = "";
+}
+
+function handleDatesTrimmed(dropped: DateValue[]) {
+	const labels = dropped.map((date) =>
+		new Date(`${date.toString()}T00:00:00`).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+		}),
+	);
+
+	dateNotice = `Removed ${labels.join(", ")} to stay within ${MAX_SELECTED_DAYS} days.`;
+}
 
 const sortedSelectedDates = $derived(
 	[...selectedDates].sort((a, b) => a.compare(b)),
@@ -347,6 +364,8 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 						bind:value={selectedDates}
 						minValue={minDate}
 						maxDays={MAX_SELECTED_DAYS}
+						onDatesTrimmed={handleDatesTrimmed}
+						onInteractionStart={handleInteractionStart}
 						calendarLabel="Event dates"
 						class="mx-auto w-fit md:mx-0"
 					/>
@@ -360,6 +379,8 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 					>
 						{#if dateError}
 							{dateError}
+						{:else if dateNotice}
+							{dateNotice}
 						{:else if selectedDates.length === 0}
 							Pick days or drag to paint.
 						{:else}
