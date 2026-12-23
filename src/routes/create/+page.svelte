@@ -23,15 +23,17 @@ import {
 	parseTime,
 	SLOT_MINUTES,
 } from "$lib";
+import CreatorPicker from "$lib/components/CreatorPicker.svelte";
 import { Button } from "$lib/components/ui/button";
 import { ColorPicker } from "$lib/components/ui/color-picker";
 import { Input } from "$lib/components/ui/input";
 import { Label } from "$lib/components/ui/label";
 import * as Select from "$lib/components/ui/select";
 import { Textarea } from "$lib/components/ui/textarea";
-import type { ActionData } from "./$types";
+import type { MemberOption } from "$lib/members";
+import type { ActionData, PageData } from "./$types";
 
-let { form } = $props<{ form: ActionData }>();
+let { data, form } = $props<{ data: PageData; form: ActionData }>();
 
 function parseISODate(value: string | null | undefined): DateValue | undefined {
 	if (!value) return undefined;
@@ -115,6 +117,7 @@ function handleCornerAction() {
 
 let eventTitle = $state(untrack(() => form?.title ?? ""));
 let eventDescription = $state(untrack(() => form?.description ?? ""));
+let selectedCreators = $state<MemberOption[]>([]);
 
 let isSubmitting = $state(false);
 let dateError = $state("");
@@ -281,6 +284,14 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 					placeholder="Context, location, or a meeting link"
 					class={`block-field mt-2 min-h-0 resize-none rounded-none border-b border-transparent bg-transparent px-0 py-0 leading-6 shadow-none field-sizing-content duration-[220ms] ease-[cubic-bezier(0.4,0,0.2,1)] focus-visible:border-current focus-visible:ring-0 ${previewMutedClass} ${previewIsLight ? "placeholder:text-foreground/40" : "placeholder:text-background/40"}`}
 				/>
+
+				{#if data.user}
+					<CreatorPicker
+						currentUser={{ id: data.user.id, name: data.user.name }}
+						isLight={previewIsLight}
+						bind:selected={selectedCreators}
+					/>
+				{/if}
 
 				<div
 					class={`mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm transition-colors duration-[220ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${previewMutedClass}`}
