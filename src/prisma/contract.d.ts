@@ -34,9 +34,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'1a45590f99accd759cfaf1cdaf03bbfd5bbecdef9822e1bf5c00801577fe9ad2'>;
+  StorageHashBase<'46b381615b27dfadc37a6ec73afab11a3125c234f3ab5efe8df9d7e64be2d89e'>;
 export type ExecutionHash =
-  ExecutionHashBase<'bf8627aaf1b9ecd79b3739367be8bd0f22b00dd40e5032556858db3c2fa5d321'>;
+  ExecutionHashBase<'f430ad42c2f08eee1bce3bae4755c747f38d222eee7077a1b2a422d1160c2211'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -275,7 +275,6 @@ export type FieldOutputTypes = {
     };
     readonly Event: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly creatorId: CodecTypes['pg/text@1']['output'] | null;
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly endTime: CodecTypes['pg/text@1']['output'] | null;
       readonly finalEndTime: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
@@ -285,6 +284,12 @@ export type FieldOutputTypes = {
       readonly startTime: CodecTypes['pg/text@1']['output'] | null;
       readonly timezone: CodecTypes['pg/text@1']['output'];
       readonly title: CodecTypes['pg/text@1']['output'];
+    };
+    readonly EventCreator: {
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly eventId: CodecTypes['pg/uuid@1']['output'];
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'];
     };
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -349,7 +354,6 @@ export type FieldInputTypes = {
     };
     readonly Event: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly creatorId: CodecTypes['pg/text@1']['input'] | null;
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly endTime: CodecTypes['pg/text@1']['input'] | null;
       readonly finalEndTime: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
@@ -359,6 +363,12 @@ export type FieldInputTypes = {
       readonly startTime: CodecTypes['pg/text@1']['input'] | null;
       readonly timezone: CodecTypes['pg/text@1']['input'];
       readonly title: CodecTypes['pg/text@1']['input'];
+    };
+    readonly EventCreator: {
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly eventId: CodecTypes['pg/uuid@1']['input'];
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'];
     };
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -423,7 +433,6 @@ export type StorageColumnTypes = {
     };
     readonly Event: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-      readonly creatorId: CodecTypes['pg/text@1']['output'] | null;
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly endTime: CodecTypes['pg/text@1']['output'] | null;
       readonly finalEndTime: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
@@ -433,6 +442,12 @@ export type StorageColumnTypes = {
       readonly startTime: CodecTypes['pg/text@1']['output'] | null;
       readonly timezone: CodecTypes['pg/text@1']['output'];
       readonly title: CodecTypes['pg/text@1']['output'];
+    };
+    readonly EventCreator: {
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly eventId: CodecTypes['pg/uuid@1']['output'];
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'];
     };
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -497,7 +512,6 @@ export type StorageColumnInputTypes = {
     };
     readonly Event: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
-      readonly creatorId: CodecTypes['pg/text@1']['input'] | null;
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly endTime: CodecTypes['pg/text@1']['input'] | null;
       readonly finalEndTime: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
@@ -507,6 +521,12 @@ export type StorageColumnInputTypes = {
       readonly startTime: CodecTypes['pg/text@1']['input'] | null;
       readonly timezone: CodecTypes['pg/text@1']['input'];
       readonly title: CodecTypes['pg/text@1']['input'];
+    };
+    readonly EventCreator: {
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly eventId: CodecTypes['pg/uuid@1']['input'];
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'];
     };
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -576,7 +596,6 @@ export namespace Models {
   };
   export type public_Event = {
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
-    creatorId: CodecTypes['pg/text@1']['output'] | null;
     description: CodecTypes['pg/text@1']['output'] | null;
     endTime: CodecTypes['pg/text@1']['output'] | null;
     finalEndTime: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
@@ -587,9 +606,18 @@ export namespace Models {
     timezone: CodecTypes['pg/text@1']['output'];
     title: CodecTypes['pg/text@1']['output'];
     availabilities: public_Availability[];
-    creator: public_User | null;
+    creators: public_EventCreator[];
     participants: public_Participant[];
-    readonly [RelationKeys]?: 'availabilities' | 'creator' | 'participants';
+    readonly [RelationKeys]?: 'availabilities' | 'creators' | 'participants';
+  };
+  export type public_EventCreator = {
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    eventId: CodecTypes['pg/uuid@1']['output'];
+    id: CodecTypes['pg/uuid@1']['output'];
+    userId: CodecTypes['pg/text@1']['output'];
+    event: public_Event;
+    user: public_User;
+    readonly [RelationKeys]?: 'event' | 'user';
   };
   export type public_Participant = {
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -623,10 +651,10 @@ export namespace Models {
     name: CodecTypes['pg/text@1']['output'];
     updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     accounts: public_Account[];
-    createdEvents: public_Event[];
+    eventCreators: public_EventCreator[];
     participants: public_Participant[];
     sessions: public_Session[];
-    readonly [RelationKeys]?: 'accounts' | 'createdEvents' | 'participants' | 'sessions';
+    readonly [RelationKeys]?: 'accounts' | 'eventCreators' | 'participants' | 'sessions';
   };
   export type public_Verification = {
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -644,6 +672,7 @@ export declare const models: {
     Account: Models.public_Account;
     Availability: Models.public_Availability;
     Event: Models.public_Event;
+    EventCreator: Models.public_EventCreator;
     Participant: Models.public_Participant;
     Session: Models.public_Session;
     User: Models.public_User;
@@ -854,11 +883,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                 };
-                readonly creatorId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                };
                 readonly description: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -911,11 +935,46 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly EventCreator: {
+              columns: {
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly eventId: {
+                  readonly nativeType: 'uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                };
+                readonly id: {
+                  readonly nativeType: 'uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                };
+                readonly userId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['eventId', 'userId'] }];
               indexes: readonly [
                 {
-                  readonly name: 'Event_creatorId_idx_3a77d800';
-                  readonly prefix: 'Event_creatorId_idx';
-                  readonly columns: readonly ['creatorId'];
+                  readonly name: 'EventCreator_eventId_idx_6a266d47';
+                  readonly prefix: 'EventCreator_eventId_idx';
+                  readonly columns: readonly ['eventId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'EventCreator_userId_idx_a489d58a';
+                  readonly prefix: 'EventCreator_userId_idx';
+                  readonly columns: readonly ['userId'];
                   readonly unique: false;
                 },
               ];
@@ -923,8 +982,20 @@ type ContractBase = Omit<
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'EventCreator';
+                    readonly columns: readonly ['eventId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Event';
-                    readonly columns: readonly ['creatorId'];
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'EventCreator';
+                    readonly columns: readonly ['userId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -1189,6 +1260,10 @@ type ContractBase = Omit<
       readonly model: 'Availability';
     };
     readonly Event: { readonly namespace: 'public' & NamespaceId; readonly model: 'Event' };
+    readonly EventCreator: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'EventCreator';
+    };
     readonly Participant: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Participant';
@@ -1384,10 +1459,6 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-temporal@1';
                 };
               };
-              readonly creatorId: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly description: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1444,13 +1515,15 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['eventId'];
                 };
               };
-              readonly creator: {
-                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
+              readonly creators: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EventCreator';
+                };
+                readonly cardinality: '1:N';
                 readonly on: {
-                  readonly localFields: readonly ['creatorId'];
-                  readonly targetFields: readonly ['id'];
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['eventId'];
                 };
               };
               readonly participants: {
@@ -1470,7 +1543,6 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
-                readonly creatorId: { readonly column: 'creatorId' };
                 readonly description: { readonly column: 'description' };
                 readonly endTime: { readonly column: 'endTime' };
                 readonly finalEndTime: { readonly column: 'finalEndTime' };
@@ -1480,6 +1552,62 @@ type ContractBase = Omit<
                 readonly startTime: { readonly column: 'startTime' };
                 readonly timezone: { readonly column: 'timezone' };
                 readonly title: { readonly column: 'title' };
+              };
+            };
+          };
+          readonly EventCreator: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly eventId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly event: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Event';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['eventId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'EventCreator';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly eventId: { readonly column: 'eventId' };
+                readonly id: { readonly column: 'id' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -1674,15 +1802,15 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
-              readonly createdEvents: {
+              readonly eventCreators: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Event';
+                  readonly model: 'EventCreator';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
                   readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['creatorId'];
+                  readonly targetFields: readonly ['userId'];
                 };
               };
               readonly participants: {
@@ -1825,6 +1953,14 @@ type ContractBase = Omit<
             readonly column: 'id';
             readonly namespace: 'public';
             readonly table: 'Event';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly column: 'id';
+            readonly namespace: 'public';
+            readonly table: 'EventCreator';
           };
         },
         {

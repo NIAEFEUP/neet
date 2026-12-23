@@ -61,11 +61,20 @@ async function main() {
 	const event = await db.orm.public.Event.create({
 		title: "Reunião Geral NIAEFEUP",
 		description: "Discussão sobre novos projetos, hackathons e atividades.",
-		creatorId: alice.id,
 		proposedDates: [today, tomorrow, dayAfter],
 		timezone: TIMEZONE,
 		startTime: "09:00",
 		endTime: "18:00",
+	});
+
+	// Creators are attributed through the join table; an event can have several.
+	await db.orm.public.EventCreator.create({
+		eventId: event.id,
+		userId: alice.id,
+	});
+	await db.orm.public.EventCreator.create({
+		eventId: event.id,
+		userId: bob.id,
 	});
 
 	// Members answer as themselves: the row carries the account id, and the

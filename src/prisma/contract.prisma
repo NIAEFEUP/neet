@@ -18,8 +18,26 @@ model User {
 
   sessions       Session[]
   accounts       Account[]
-  createdEvents  Event[]
+  eventCreators  EventCreator[]
   participants   Participant[]
+}
+
+/// Links an event to one of its creators. An event can have several creators,
+/// and a member can be a creator on several events.
+model EventCreator {
+  id        Uuid     @id @default(uuid(7))
+
+  eventId   Uuid
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
 }
 
 model Event {
@@ -38,10 +56,7 @@ model Event {
   finalStartTime DateTime?
   finalEndTime   DateTime?
 
-  // Optional for the MVP so anyone can create an event frictionlessly
-  creatorId      String?
-  creator        User?          @relation(fields: [creatorId], references: [id])
-
+  creators       EventCreator[]
   participants   Participant[]
   availabilities Availability[]
 
