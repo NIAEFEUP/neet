@@ -270,6 +270,7 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 					name="title"
 					id="title"
 					required
+					data-preserve-font-size
 					bind:value={eventTitle}
 					placeholder="Your event title"
 					class={`block-field h-auto rounded-none border-b border-transparent bg-transparent px-0 py-0 font-semibold text-2xl tracking-tight shadow-none duration-[220ms] ease-[cubic-bezier(0.4,0,0.2,1)] focus-visible:border-current focus-visible:ring-0 sm:text-3xl md:text-3xl ${previewTitleClass} ${previewIsLight ? "placeholder:text-foreground/40" : "placeholder:text-background/40"}`}

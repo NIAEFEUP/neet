@@ -271,7 +271,7 @@
 
 /* Unlayered on purpose: must beat text-sm utilities on phones to stop iOS zoom. */
 @media (pointer: coarse) {
-	input,
+	input:not([data-preserve-font-size]),
 	textarea,
 	select {
 		font-size: 16px;
