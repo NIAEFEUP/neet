@@ -70,11 +70,17 @@
 	--sidebar-edge: 0.75rem;
 	--sidebar-width: 3.25rem;
 	--sidebar-clearance: 0px;
-	--main-top-clearance: calc(var(--sidebar-edge) + 3.75rem + 1rem);
+	--main-top-clearance: calc(
+		var(--sidebar-edge) +
+		3.75rem +
+		1rem +
+		env(safe-area-inset-top, 0px)
+	);
 	/* Where sticky content sits under the browser/notch chrome and mobile bar. */
 	--header-h: calc(
 		var(--sidebar-edge) +
 		3.75rem +
+		2px +
 		env(safe-area-inset-top, 0px)
 	);
 	/* The iPhone home indicator strip, read by the grid's edge auto-scroll. */
