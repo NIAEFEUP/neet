@@ -64,18 +64,18 @@
 	--page-gutter: 1rem;
 	--page-pad-top: 2.5rem;
 	--page-pad-bottom: 3.5rem;
-	/* How far content sticks below the viewport edge. The sidebar replaces the
-	 * old top header, so only the notch/safe area remains. */
-	--header-h: env(safe-area-inset-top, 0px);
-	/* Floating sidebar rail: edge inset, width, and how much room app pages
-	 * leave on the left so content clears the rail. */
+	/* Floating sidebar: edge inset, width, and how much room app pages leave
+	 * around it. On phones the rail becomes a floating top bar, so the page
+	 * clears it from above instead of from the left. */
 	--sidebar-edge: 0.75rem;
 	--sidebar-width: 3.25rem;
-	--sidebar-clearance: calc(
+	--sidebar-clearance: 0px;
+	--main-top-clearance: calc(var(--sidebar-edge) + 3.75rem + 1rem);
+	/* Where sticky content sits under the browser/notch chrome and mobile bar. */
+	--header-h: calc(
 		var(--sidebar-edge) +
-		var(--sidebar-width) +
-		0.875rem +
-		env(safe-area-inset-left, 0px)
+		3.75rem +
+		env(safe-area-inset-top, 0px)
 	);
 	/* The iPhone home indicator strip, read by the grid's edge auto-scroll. */
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -174,6 +174,8 @@
 			1.5rem +
 			env(safe-area-inset-left, 0px)
 		);
+		--main-top-clearance: 0px;
+		--header-h: env(safe-area-inset-top, 0px);
 	}
 }
 
@@ -272,8 +274,9 @@
 		max-width: var(--page-max-narrow);
 	}
 
-	/* Pages with the floating sidebar keep the rail's column clear. */
+	/* Pages with the floating sidebar clear the rail or mobile top bar. */
 	.app-main {
+		padding-top: var(--main-top-clearance);
 		padding-left: var(--sidebar-clearance);
 	}
 }
