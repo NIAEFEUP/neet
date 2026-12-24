@@ -5,6 +5,7 @@ import CheckIcon from "@lucide/svelte/icons/check";
 import ClockIcon from "@lucide/svelte/icons/clock";
 import LinkIcon from "@lucide/svelte/icons/link";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import UserRoundIcon from "@lucide/svelte/icons/user-round";
 import type { SubmitFunction } from "@sveltejs/kit";
 import { onDestroy, onMount, tick, untrack } from "svelte";
 import { enhance } from "$app/forms";
@@ -117,6 +118,13 @@ const responsesSubtitle = $derived(
 			? `Showing ${selectedResponseCount} selected ${selectedResponseCount === 1 ? "person" : "people"}.`
 			: "Hover a name to preview their schedule. Check people to compare, or select a time to see who's free.",
 );
+
+const creatorLabel = $derived.by(() => {
+	const names = data.event.creators;
+	if (names.length === 0) return null;
+	if (names.length === 1) return `By ${names[0]}`;
+	return `By ${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+});
 
 const timeLabel = $derived(
 	data.event.startTime && data.event.endTime
@@ -311,16 +319,17 @@ onMount(() => {
 					</p>
 				{/if}
 
-				<!--
-					TODO(accounts): show the event creator's name(s) here once accounts
-					are implemented. The participant names are deliberately hidden for now.
-				-->
-
 				<div
 					class={headerHasColor
 						? `mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm ${headerMutedClass}`
 						: "mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground text-xs"}
 				>
+					{#if creatorLabel}
+						<span class="inline-flex items-center gap-1.5">
+							<UserRoundIcon class="size-3.5" aria-hidden="true" />
+							{creatorLabel}
+						</span>
+					{/if}
 					<span class="inline-flex items-center gap-1.5">
 						<CalendarIcon class="size-3.5" aria-hidden="true" />
 						{dateLabel}

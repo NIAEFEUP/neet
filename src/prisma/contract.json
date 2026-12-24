@@ -12,6 +12,10 @@
       "model": "Event",
       "namespace": "public"
     },
+    "EventCreator": {
+      "model": "EventCreator",
+      "namespace": "public"
+    },
     "Participant": {
       "model": "Participant",
       "namespace": "public"
@@ -329,13 +333,6 @@
                   "kind": "scalar"
                 }
               },
-              "creatorId": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
               "description": {
                 "nullable": true,
                 "type": {
@@ -417,19 +414,18 @@
                   "namespace": "public"
                 }
               },
-              "creator": {
-                "cardinality": "N:1",
-                "nullable": true,
+              "creators": {
+                "cardinality": "1:N",
                 "on": {
                   "localFields": [
-                    "creatorId"
+                    "id"
                   ],
                   "targetFields": [
-                    "id"
+                    "eventId"
                   ]
                 },
                 "to": {
-                  "model": "User",
+                  "model": "EventCreator",
                   "namespace": "public"
                 }
               },
@@ -453,9 +449,6 @@
               "fields": {
                 "createdAt": {
                   "column": "createdAt"
-                },
-                "creatorId": {
-                  "column": "creatorId"
                 },
                 "description": {
                   "column": "description"
@@ -487,6 +480,90 @@
               },
               "namespaceId": "public",
               "table": "Event"
+            }
+          },
+          "EventCreator": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "eventId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "event": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "eventId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Event",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "eventId": {
+                  "column": "eventId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "EventCreator"
             }
           },
           "Participant": {
@@ -774,18 +851,18 @@
                   "namespace": "public"
                 }
               },
-              "createdEvents": {
+              "eventCreators": {
                 "cardinality": "1:N",
                 "on": {
                   "localFields": [
                     "id"
                   ],
                   "targetFields": [
-                    "creatorId"
+                    "userId"
                   ]
                 },
                 "to": {
-                  "model": "Event",
+                  "model": "EventCreator",
                   "namespace": "public"
                 }
               },
@@ -1061,11 +1138,6 @@
                   "nativeType": "timestamptz",
                   "nullable": false
                 },
-                "creatorId": {
-                  "codecId": "pg/text@1",
-                  "nativeType": "text",
-                  "nullable": true
-                },
                 "description": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -1117,14 +1189,68 @@
                   "nullable": false
                 }
               },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "EventCreator": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "eventId": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "nativeType": "uuid",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
               "foreignKeys": [
                 {
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
-                      "creatorId"
+                      "eventId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "EventCreator"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
                     ],
                     "namespaceId": "public",
                     "tableName": "Event"
+                  }
+                },
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "EventCreator"
                   },
                   "target": {
                     "columns": [
@@ -1138,10 +1264,18 @@
               "indexes": [
                 {
                   "columns": [
-                    "creatorId"
+                    "eventId"
                   ],
-                  "name": "Event_creatorId_idx_3a77d800",
-                  "prefix": "Event_creatorId_idx",
+                  "name": "EventCreator_eventId_idx_6a266d47",
+                  "prefix": "EventCreator_eventId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "EventCreator_userId_idx_a489d58a",
+                  "prefix": "EventCreator_userId_idx",
                   "unique": false
                 }
               ],
@@ -1150,7 +1284,14 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "eventId",
+                    "userId"
+                  ]
+                }
+              ]
             },
             "Participant": {
               "columns": {
@@ -1568,10 +1709,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1a45590f99accd759cfaf1cdaf03bbfd5bbecdef9822e1bf5c00801577fe9ad2"
+    "storageHash": "46b381615b27dfadc37a6ec73afab11a3125c234f3ab5efe8df9d7e64be2d89e"
   },
   "execution": {
-    "executionHash": "bf8627aaf1b9ecd79b3739367be8bd0f22b00dd40e5032556858db3c2fa5d321",
+    "executionHash": "f430ad42c2f08eee1bce3bae4755c747f38d222eee7077a1b2a422d1160c2211",
     "mutations": {
       "defaults": [
         {
@@ -1598,6 +1739,17 @@
             "column": "id",
             "namespace": "public",
             "table": "Event"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "column": "id",
+            "namespace": "public",
+            "table": "EventCreator"
           }
         },
         {

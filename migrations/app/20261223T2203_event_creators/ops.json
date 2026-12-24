@@ -1,0 +1,384 @@
+[
+  {
+    "id": "table.EventCreator",
+    "label": "Create table \"EventCreator\"",
+    "summary": "Creates table \"EventCreator\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "EventCreator"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"EventCreator\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"EventCreator\"",
+        "sql": "CREATE TABLE \"public\".\"EventCreator\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"eventId\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"EventCreator\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.EventCreator.EventCreator_eventId_userId_key",
+    "label": "Add unique constraint on \"EventCreator\" (eventId, userId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "EventCreator_eventId_userId_key",
+        "table": "EventCreator"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"EventCreator_eventId_userId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventCreator_eventId_userId_key",
+          "public",
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"EventCreator_eventId_userId_key\"",
+        "sql": "ALTER TABLE \"public\".\"EventCreator\" ADD CONSTRAINT \"EventCreator_eventId_userId_key\" UNIQUE (\"eventId\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"EventCreator_eventId_userId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventCreator_eventId_userId_key",
+          "public",
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.EventCreator.EventCreator_eventId_idx_6a266d47",
+    "label": "Create index \"EventCreator_eventId_idx_6a266d47\" on \"EventCreator\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "EventCreator_eventId_idx_6a266d47",
+        "table": "EventCreator"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EventCreator_eventId_idx_6a266d47\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventCreator_eventId_idx_6a266d47\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EventCreator_eventId_idx_6a266d47\"",
+        "sql": "CREATE INDEX \"EventCreator_eventId_idx_6a266d47\" ON \"public\".\"EventCreator\" (\"eventId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EventCreator_eventId_idx_6a266d47\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventCreator_eventId_idx_6a266d47\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.EventCreator.EventCreator_userId_idx_a489d58a",
+    "label": "Create index \"EventCreator_userId_idx_a489d58a\" on \"EventCreator\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "EventCreator_userId_idx_a489d58a",
+        "table": "EventCreator"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EventCreator_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventCreator_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EventCreator_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"EventCreator_userId_idx_a489d58a\" ON \"public\".\"EventCreator\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EventCreator_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"EventCreator_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-EventCreator-from-creatorId",
+    "label": "Data transform: backfill EventCreator from Event.creatorId",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "copy Event.creatorId rows into EventCreator",
+        "sql": "INSERT INTO \"public\".\"EventCreator\" (\"id\", \"eventId\", \"userId\", \"createdAt\") SELECT gen_random_uuid(), \"Event\".\"id\", \"Event\".\"creatorId\", now() FROM \"public\".\"Event\" WHERE \"Event\".\"creatorId\" IS NOT NULL ON CONFLICT (\"eventId\", \"userId\") DO NOTHING"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "foreignKey.EventCreator.EventCreator_eventId_fkey",
+    "label": "Add foreign key \"EventCreator_eventId_fkey\" on \"EventCreator\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "EventCreator_eventId_fkey",
+        "table": "EventCreator"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"EventCreator_eventId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventCreator_eventId_fkey",
+          "public",
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"EventCreator_eventId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"EventCreator\"\nADD CONSTRAINT \"EventCreator_eventId_fkey\"\nFOREIGN KEY (\"eventId\")\nREFERENCES \"public\".\"Event\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"EventCreator_eventId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventCreator_eventId_fkey",
+          "public",
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.EventCreator.EventCreator_userId_fkey",
+    "label": "Add foreign key \"EventCreator_userId_fkey\" on \"EventCreator\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "EventCreator_userId_fkey",
+        "table": "EventCreator"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"EventCreator_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventCreator_userId_fkey",
+          "public",
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"EventCreator_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"EventCreator\"\nADD CONSTRAINT \"EventCreator_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"EventCreator_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "EventCreator_userId_fkey",
+          "public",
+          "\"public\".\"EventCreator\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.Event.Event_creatorId_fkey",
+    "label": "Drop constraint \"Event_creatorId_fkey\" on \"Event\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Event_creatorId_fkey",
+        "table": "Event"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Event_creatorId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Event_creatorId_fkey",
+          "public",
+          "\"public\".\"Event\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"Event_creatorId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Event\" DROP CONSTRAINT \"Event_creatorId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Event_creatorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Event_creatorId_fkey",
+          "public",
+          "\"public\".\"Event\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.Event.Event_creatorId_idx_3a77d800",
+    "label": "Drop index \"Event_creatorId_idx_3a77d800\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Event_creatorId_idx_3a77d800",
+        "table": "Event"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Event_creatorId_idx_3a77d800\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Event_creatorId_idx_3a77d800\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"Event_creatorId_idx_3a77d800\"",
+        "sql": "DROP INDEX \"public\".\"Event_creatorId_idx_3a77d800\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Event_creatorId_idx_3a77d800\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Event_creatorId_idx_3a77d800\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.Event.creatorId",
+    "label": "Drop column \"creatorId\" from \"Event\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "creatorId",
+        "table": "Event"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"creatorId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Event",
+          "creatorId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"creatorId\"",
+        "sql": "ALTER TABLE \"public\".\"Event\" DROP COLUMN \"creatorId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"creatorId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Event",
+          "creatorId"
+        ]
+      }
+    ]
+  }
+]

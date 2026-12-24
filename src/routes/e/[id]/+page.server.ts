@@ -15,11 +15,17 @@ import { db } from "../../../prisma/db";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, locals, url }) => {
-	const event = await db.orm.public.Event.where({ id: params.id }).first();
+	const event = await db.orm.public.Event.where({ id: params.id })
+		.include("creators", (creators) => creators.include("user"))
+		.first();
 
 	if (!event) {
 		throw error(404, { message: "Event not found" });
 	}
+
+	const creators = event.creators
+		.map((creator) => creator.user.name)
+		.sort((a, b) => a.localeCompare(b));
 
 	const dates = event.proposedDates.map((date) => date.toString());
 	const user = locals.user;
@@ -81,6 +87,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 			startTime: event.startTime,
 			endTime: event.endTime,
 			color,
+			creators,
 		},
 		participant: current
 			? { name: current.name, selected: current.selected }
