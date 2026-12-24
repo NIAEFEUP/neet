@@ -5,7 +5,7 @@ import ListIcon from "@lucide/svelte/icons/list";
 import LogOutIcon from "@lucide/svelte/icons/log-out";
 import PlusIcon from "@lucide/svelte/icons/plus";
 import { onMount } from "svelte";
-import { goto } from "$app/navigation";
+import { afterNavigate, goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { page } from "$app/state";
 import logo from "$lib/assets/favicon.svg";
@@ -72,6 +72,10 @@ $effect(() => {
 	return () => {
 		document.documentElement.classList.remove("nav-panel-open");
 	};
+});
+
+afterNavigate(() => {
+	closeMobilePanels();
 });
 
 onMount(() => {
