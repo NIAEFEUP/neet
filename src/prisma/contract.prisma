@@ -31,6 +31,8 @@ model EventCreator {
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   userId    String
+  // Deleting a member removes their creator links, matching Participant and
+  // auth sessions; remaining co-creators keep the event attributed.
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
