@@ -16,15 +16,22 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 		redirect(303, `/login?redirectTo=${encodeURIComponent(redirectTo)}`);
 	}
 
+	let events: Array<{ id: string; title: string }> = [];
 	const userId = locals.user?.id;
-	const events = userId
-		? await db.orm.public.Event.select("id", "title")
+
+	if (userId && !PUBLIC_PATHS.has(url.pathname)) {
+		try {
+			events = await db.orm.public.Event.select("id", "title")
 				.where((event) =>
 					event.creators.some((creator) => creator.userId.eq(userId)),
 				)
 				.orderBy((event) => event.createdAt.desc())
-				.all()
-		: [];
+				.all();
+		} catch (error) {
+			// The sidebar is optional navigation; never block page rendering on it.
+			console.error("LOAD SIDEBAR EVENTS ERROR:", error);
+		}
+	}
 
 	return { user: locals.user ?? null, events };
 };
