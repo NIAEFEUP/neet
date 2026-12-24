@@ -117,7 +117,9 @@ function handleCornerAction() {
 
 let eventTitle = $state(untrack(() => form?.title ?? ""));
 let eventDescription = $state(untrack(() => form?.description ?? ""));
-let selectedCreators = $state<MemberOption[]>([]);
+let selectedCreators = $state<MemberOption[]>(
+	untrack(() => (form?.creators ? [...form.creators] : [])),
+);
 
 let isSubmitting = $state(false);
 let dateError = $state("");

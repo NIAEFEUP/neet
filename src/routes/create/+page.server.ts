@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { Temporal } from "temporal-polyfill";
 import { parseTime } from "$lib/components/time-grid/date-utils";
-import { MAX_CO_CREATORS } from "$lib/members";
+import { MAX_CO_CREATORS, type MemberOption } from "$lib/members";
 import { db } from "../../prisma/db";
 import type { Actions } from "./$types";
 
@@ -40,6 +40,43 @@ export const actions = {
 			),
 		].filter((id) => id !== user?.id);
 
+		let creators: MemberOption[] = [];
+
+		if (user && creatorIds.length > 0 && creatorIds.length <= MAX_CO_CREATORS) {
+			try {
+				const found = await db.orm.public.User.where((member) =>
+					member.id.in(creatorIds),
+				)
+					.select("id", "name", "email")
+					.all();
+				const byId = new Map(found.map((member) => [member.id, member]));
+
+				// Preserve submitted order and return enough detail to restore the
+				// picker's chips after a failed submission / refresh.
+				creators = creatorIds.flatMap((id) => {
+					const member = byId.get(id);
+					return member
+						? [{ id: member.id, name: member.name, email: member.email }]
+						: [];
+				});
+			} catch (e) {
+				console.error("LOAD EVENT CREATORS ERROR:", e);
+				return fail(500, {
+					title: titleStr,
+					description: descriptionStr,
+					eventColor,
+					dates: dateStrs,
+					startTime: startTimeStr,
+					endTime: endTimeStr,
+					timezone: timezoneStr,
+					creatorIds,
+					creators: [] as MemberOption[],
+					success: false,
+					message: "Failed to create event. Please try again.",
+				});
+			}
+		}
+
 		const formData = {
 			title: titleStr,
 			description: descriptionStr,
@@ -49,6 +86,7 @@ export const actions = {
 			endTime: endTimeStr,
 			timezone: timezoneStr,
 			creatorIds,
+			creators,
 		};
 
 		if (!user) {
@@ -164,21 +202,13 @@ export const actions = {
 		let attempts = 0;
 
 		try {
-			if (creatorIds.length > 0) {
-				const found = await db.orm.public.User.where((member) =>
-					member.id.in(creatorIds),
-				)
-					.select("id")
-					.all();
-
-				if (found.length !== creatorIds.length) {
-					return fail(400, {
-						...formData,
-						success: false,
-						message:
-							"One or more selected creators no longer exist. Pick them again.",
-					});
-				}
+			if (creators.length !== creatorIds.length) {
+				return fail(400, {
+					...formData,
+					success: false,
+					message:
+						"One or more selected creators no longer exist. Pick them again.",
+				});
 			}
 
 			while (!success && attempts < 5) {
