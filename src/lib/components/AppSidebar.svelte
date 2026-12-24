@@ -40,11 +40,17 @@ let menuOpen = $state(false);
 let eventsOpen = $state(false);
 let profileOpen = $state(false);
 let signingOut = $state(false);
+let signOutError = $state("");
 
 const activeEventId = $derived(
 	page.route.id === "/e/[id]" ? page.params.id : null,
 );
-const initial = $derived(user?.name.trim().charAt(0).toUpperCase() || "?");
+
+function initialOf(value: string | null | undefined) {
+	return Array.from(value?.trim() ?? "")[0]?.toUpperCase() || "?";
+}
+
+const initial = $derived(initialOf(user?.name));
 const isCreating = $derived(page.route.id === "/create");
 const activeEvent = $derived(
 	events.find((event) => event.id === activeEventId) ?? null,
@@ -83,6 +89,7 @@ onMount(() => {
 function closeMobilePanels() {
 	eventsOpen = false;
 	profileOpen = false;
+	signOutError = "";
 }
 
 function handleWindowClick(event: MouseEvent) {
@@ -93,21 +100,45 @@ function handleWindowClick(event: MouseEvent) {
 }
 
 function handleWindowKeydown(event: KeyboardEvent) {
-	if (event.key === "Escape") {
-		closeMobilePanels();
+	if (event.key !== "Escape") return;
+	const active = document.activeElement;
+	if (
+		eventsOpen &&
+		active instanceof Element &&
+		active.closest("#mobile-events-panel")
+	) {
+		document.querySelector<HTMLButtonElement>(".events-trigger")?.focus();
 	}
+	if (
+		profileOpen &&
+		active instanceof Element &&
+		active.closest("#mobile-profile-panel")
+	) {
+		document
+			.querySelector<HTMLButtonElement>(".mobile-profile-trigger")
+			?.focus();
+	}
+	closeMobilePanels();
 }
 
 async function signOut() {
 	signingOut = true;
-	menuOpen = false;
-	profileOpen = false;
+	signOutError = "";
 	try {
-		await authClient.signOut();
+		const result = await authClient.signOut();
+		if (result.error) {
+			signOutError = result.error.message || "Couldn't log out. Try again.";
+			signingOut = false;
+			return;
+		}
 	} catch {
-		// Even if the request fails, drop the client anyway.
+		signOutError = "Couldn't log out. Try again.";
+		signingOut = false;
+		return;
 	}
 	signingOut = false;
+	menuOpen = false;
+	profileOpen = false;
 	await goto(resolve("/login"), { invalidateAll: true });
 }
 </script>
@@ -154,7 +185,7 @@ async function signOut() {
 						style:background-color={activeEventColor.background}
 						style:color={EVENT_BADGE_FOREGROUND}
 					>
-						{activeEvent.title.trim().charAt(0).toUpperCase() || "?"}
+						{initialOf(activeEvent.title)}
 					</span>
 					<span class="min-w-0 flex-1 truncate font-medium text-[13px] text-white">
 						{activeEvent.title}
@@ -197,9 +228,10 @@ async function signOut() {
 					aria-controls="mobile-profile-panel"
 					onclick={() => {
 						eventsOpen = false;
+						signOutError = "";
 						profileOpen = !profileOpen;
 					}}
-					class="avatar-trigger flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5e5e5] font-semibold text-[11px] text-[#171717] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97] aria-expanded:ring-2 aria-expanded:ring-white/60 aria-expanded:ring-offset-2 aria-expanded:ring-offset-[#171717] sm:hidden"
+					class="mobile-profile-trigger avatar-trigger flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5e5e5] font-semibold text-[11px] text-[#171717] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97] aria-expanded:ring-2 aria-expanded:ring-white/60 aria-expanded:ring-offset-2 aria-expanded:ring-offset-[#171717] sm:hidden"
 				>
 					{@render avatarContent()}
 				</button>
@@ -233,6 +265,11 @@ async function signOut() {
 							</span>
 						</div>
 						<Separator class="my-0.5" />
+						{#if signOutError}
+							<p class="px-2.5 py-1 text-destructive text-xs" role="alert">
+								{signOutError}
+							</p>
+						{/if}
 						<button
 							type="button"
 							onclick={signOut}
@@ -240,7 +277,7 @@ async function signOut() {
 							class="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left font-medium text-[13px] text-foreground transition-transform duration-100 ease-[var(--ease-out)] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none active:scale-[0.99] disabled:opacity-50 [corner-shape:squircle]"
 						>
 							<LogOutIcon class="size-4 text-muted-foreground" aria-hidden="true" />
-							{signingOut ? "Logging out…" : "Log out"}
+							{signingOut ? "Logging out…" : signOutError ? "Try again" : "Log out"}
 						</button>
 					</Popover.Content>
 				</Popover.Root>
@@ -251,6 +288,7 @@ async function signOut() {
 			id="mobile-events-panel"
 			class="mobile-panel"
 			data-open={eventsOpen}
+			inert={!eventsOpen}
 		>
 			<div class="mobile-panel-clip">
 				<div class="mobile-panel-scroll">
@@ -280,7 +318,7 @@ async function signOut() {
 									style:background-color={color.background}
 									style:color={EVENT_BADGE_FOREGROUND}
 								>
-									{event.title.trim().charAt(0).toUpperCase() || "?"}
+									{initialOf(event.title)}
 								</span>
 								<span class="min-w-0 flex-1 truncate font-medium">
 									{event.title}
@@ -319,6 +357,7 @@ async function signOut() {
 				id="mobile-profile-panel"
 				class="mobile-panel"
 				data-open={profileOpen}
+				inert={!profileOpen}
 			>
 				<div class="mobile-panel-clip">
 					<div class="mobile-panel-scroll">
@@ -347,6 +386,11 @@ async function signOut() {
 									</span>
 								</div>
 							</div>
+							{#if signOutError}
+								<p class="px-2.5 text-[12px] text-red-300" role="alert">
+									{signOutError}
+								</p>
+							{/if}
 							<button
 								type="button"
 								onclick={signOut}
@@ -356,7 +400,7 @@ async function signOut() {
 								<span class="tile grid size-8 shrink-0 place-items-center bg-white/5 text-white/60">
 									<LogOutIcon class="size-4" aria-hidden="true" />
 								</span>
-								{signingOut ? "Logging out…" : "Log out"}
+								{signingOut ? "Logging out…" : signOutError ? "Try again" : "Log out"}
 							</button>
 						</div>
 					</div>
@@ -389,7 +433,7 @@ async function signOut() {
 								style:--event-fg={EVENT_BADGE_FOREGROUND}
 								class="event-badge tile flex size-8 shrink-0 items-center justify-center font-semibold text-[12px] tracking-[-0.01em] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97]"
 							>
-								{event.title.trim().charAt(0).toUpperCase() || "?"}
+								{initialOf(event.title)}
 							</a>
 						{/snippet}
 					</Tooltip.Trigger>
