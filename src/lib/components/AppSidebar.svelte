@@ -8,6 +8,8 @@ import logo from "$lib/assets/favicon.svg";
 import { authClient } from "$lib/client/auth-client";
 import * as Popover from "$lib/components/ui/popover";
 import { Separator } from "$lib/components/ui/separator";
+import * as Tooltip from "$lib/components/ui/tooltip";
+import { EVENT_BADGE_FOREGROUND, eventBadgeColor } from "$lib/event-color";
 import { cn } from "$lib/utils.js";
 
 type SidebarUser = {
@@ -38,6 +40,12 @@ const activeEventId = $derived(
 );
 const initial = $derived(user?.name.trim().charAt(0).toUpperCase() || "?");
 const isCreating = $derived(page.route.id === "/create");
+const activeEventIndex = $derived(
+	events.findIndex((event) => event.id === activeEventId),
+);
+const activeIndex = $derived(
+	activeEventIndex >= 0 ? activeEventIndex : isCreating ? events.length : -1,
+);
 
 async function signOut() {
 	signingOut = true;
@@ -52,54 +60,86 @@ async function signOut() {
 }
 </script>
 
-<aside
-	aria-label="Sidebar"
-	class="rail fixed z-50 flex flex-col items-center gap-3 py-3 sm:gap-4 sm:py-4"
-	style="top: calc(var(--sidebar-edge) + env(safe-area-inset-top, 0px)); bottom: calc(var(--sidebar-edge) + env(safe-area-inset-bottom, 0px)); left: calc(var(--sidebar-edge) + env(safe-area-inset-left, 0px)); width: var(--sidebar-width);"
->
-	<a
-		href={resolve("/")}
-		aria-label="neet home"
-		title="neet home"
-		class="shrink-0 transition-transform duration-150 ease-[var(--ease-out)] hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-95"
+<Tooltip.Provider delayDuration={200}>
+	<aside
+		aria-label="Sidebar"
+		class="rail fixed z-50 flex flex-col items-center gap-3 py-3 sm:gap-4 sm:py-4"
+		style="top: calc(var(--sidebar-edge) + env(safe-area-inset-top, 0px)); bottom: calc(var(--sidebar-edge) + env(safe-area-inset-bottom, 0px)); left: calc(var(--sidebar-edge) + env(safe-area-inset-left, 0px)); width: var(--sidebar-width);"
 	>
-		<img src={logo} alt="" width="28" height="28" class="size-6 sm:size-7" />
-	</a>
-
-	<nav
-		aria-label="Events"
-		class="flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3"
-	>
-		{#each events as event (event.id)}
-			{@const active = activeEventId === event.id}
-			<a
-				href={resolve("/e/[id]", { id: event.id })}
-				aria-label={event.title}
-				title={event.title}
-				aria-current={active ? "page" : undefined}
-				class={cn(
-					"tile flex size-7 shrink-0 items-center justify-center bg-[#f26a1f] font-semibold text-[11px] text-white tracking-[-0.01em] shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.25)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:bg-[#ff7a2f] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-95 sm:size-8 sm:text-[12px]",
-					active && "ring-2 ring-white/85 ring-offset-2 ring-offset-[#171717]",
-				)}
-			>
-				{event.title.trim().charAt(0).toUpperCase() || "?"}
-			</a>
-		{/each}
-
 		<a
-			href={resolve("/create")}
-			aria-label="New event"
-			title="New event"
-			aria-current={isCreating ? "page" : undefined}
-			class={cn(
-				"tile flex size-7 shrink-0 items-center justify-center border border-white/10 bg-white/[0.04] text-white/50 shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.25)] transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:bg-white/[0.09] hover:text-white/85 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-95 sm:size-8",
-				isCreating &&
-					"border-white/20 bg-white/10 text-white ring-2 ring-white/45",
-			)}
+			href={resolve("/")}
+			aria-label="neet home"
+			title="neet home"
+			class="shrink-0 transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97]"
 		>
-			<PlusIcon class="size-3 sm:size-3.5" aria-hidden="true" />
+			<img src={logo} alt="" width="28" height="28" class="size-6 sm:size-7" />
 		</a>
-	</nav>
+
+		<nav
+			aria-label="Events"
+			class="relative flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3"
+			style:--active-index={activeIndex}
+		>
+			{#if activeIndex >= 0}
+				<span class="tile active-ring" aria-hidden="true"></span>
+			{/if}
+
+			{#each events as event (event.id)}
+				{@const active = activeEventId === event.id}
+				{@const color = eventBadgeColor(event)}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<a
+								{...props}
+								href={resolve("/e/[id]", { id: event.id })}
+								aria-label={event.title}
+								aria-current={active ? "page" : undefined}
+								style:--event-bg={color.background}
+								style:--event-bg-hover={color.backgroundHover}
+								style:--event-fg={EVENT_BADGE_FOREGROUND}
+								class="event-badge tile flex size-7 shrink-0 items-center justify-center font-semibold text-[11px] tracking-[-0.01em] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97] sm:size-8 sm:text-[12px]"
+							>
+								{event.title.trim().charAt(0).toUpperCase() || "?"}
+							</a>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content
+						side="right"
+						sideOffset={10}
+						class="rounded-lg px-2.5 py-1.5 font-medium text-[12px]"
+					>
+						{event.title}
+					</Tooltip.Content>
+				</Tooltip.Root>
+			{/each}
+
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<a
+							{...props}
+							href={resolve("/create")}
+							aria-label="New event"
+							aria-current={isCreating ? "page" : undefined}
+							class={cn(
+								"tile flex size-7 shrink-0 items-center justify-center text-white/45 transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97] sm:size-8",
+								isCreating && "bg-white/10 text-white",
+							)}
+						>
+							<PlusIcon class="size-3 sm:size-3.5" aria-hidden="true" />
+						</a>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content
+					side="right"
+					sideOffset={10}
+					class="rounded-lg px-2.5 py-1.5 font-medium text-[12px]"
+				>
+					New event
+				</Tooltip.Content>
+			</Tooltip.Root>
+		</nav>
 
 	{#if user}
 		<Popover.Root bind:open={menuOpen}>
@@ -109,7 +149,7 @@ async function signOut() {
 						{...props}
 						type="button"
 						aria-label="Account menu"
-						class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5e5e5] font-semibold text-[11px] text-[#171717] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.3)] transition-[transform] duration-150 ease-[var(--ease-out)] hover:ring-2 hover:ring-white/20 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-95 aria-expanded:ring-2 aria-expanded:ring-white/60 aria-expanded:ring-offset-2 aria-expanded:ring-offset-[#171717] sm:size-8"
+						class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e5e5e5] font-semibold text-[11px] text-[#171717] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#171717] focus-visible:outline-none active:scale-[0.97] aria-expanded:ring-2 aria-expanded:ring-white/60 aria-expanded:ring-offset-2 aria-expanded:ring-offset-[#171717] sm:size-8"
 					>
 						{#if user.image}
 							<img
@@ -147,7 +187,7 @@ async function signOut() {
 					type="button"
 					onclick={signOut}
 					disabled={signingOut}
-					class="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left font-medium text-[13px] text-foreground transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none active:scale-[0.98] disabled:opacity-50 [corner-shape:squircle]"
+					class="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left font-medium text-[13px] text-foreground transition-transform duration-100 ease-[var(--ease-out)] hover:bg-muted focus-visible:bg-muted focus-visible:outline-none active:scale-[0.99] disabled:opacity-50 [corner-shape:squircle]"
 				>
 					<LogOutIcon class="size-4 text-muted-foreground" aria-hidden="true" />
 					{signingOut ? "Logging out…" : "Log out"}
@@ -155,7 +195,8 @@ async function signOut() {
 			</Popover.Content>
 		</Popover.Root>
 	{/if}
-</aside>
+	</aside>
+</Tooltip.Provider>
 
 <style>
 	.rail {
@@ -170,6 +211,36 @@ async function signOut() {
 
 	.tile {
 		border-radius: 8px;
+	}
+
+	.event-badge {
+		background-color: var(--event-bg);
+		color: var(--event-fg);
+	}
+
+	.active-ring {
+		--ring-size: 1.75rem;
+		--ring-step: calc(1.75rem + 0.625rem);
+		position: absolute;
+		top: 0.5rem;
+		left: 50%;
+		width: var(--ring-size);
+		height: var(--ring-size);
+		pointer-events: none;
+		box-shadow:
+			0 0 0 2px #171717,
+			0 0 0 4px rgb(255 255 255 / 0.85);
+		transform: translate(
+			-50%,
+			calc(var(--active-index) * var(--ring-step))
+		);
+		transition: transform 200ms var(--ease-out);
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.event-badge:hover {
+			background-color: var(--event-bg-hover);
+		}
 	}
 
 	@supports (corner-shape: squircle) {
@@ -189,11 +260,22 @@ async function signOut() {
 			border-radius: 9px;
 		}
 
+		.active-ring {
+			--ring-size: 2rem;
+			--ring-step: calc(2rem + 0.75rem);
+		}
+
 		@supports (corner-shape: squircle) {
 			.tile {
 				border-radius: 14px;
 				corner-shape: squircle;
 			}
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.active-ring {
+			transition: none;
 		}
 	}
 </style>
