@@ -290,9 +290,14 @@
 		-webkit-text-size-adjust: 100%;
 		overscroll-behavior: none;
 	}
+
 	body {
 		@apply bg-background text-foreground;
 		overscroll-behavior: none;
+	}
+	html.nav-panel-open,
+	html.nav-panel-open body {
+		overflow: hidden;
 	}
 	button,
 	a,
