@@ -61,10 +61,21 @@
 	--page-max-form: 56rem; /* 896px */
 	--page-max-narrow: 28rem; /* 448px */
 	--page-gutter: 1rem;
-	--page-pad-top: 2rem;
-	--page-pad-bottom: 3rem;
-	/* The sticky site header, and everything that sticks or scrolls under it. */
-	--header-h: calc(3rem + env(safe-area-inset-top, 0px));
+	--page-pad-top: 2.5rem;
+	--page-pad-bottom: 3.5rem;
+	/* How far content sticks below the viewport edge. The sidebar replaces the
+	 * old top header, so only the notch/safe area remains. */
+	--header-h: env(safe-area-inset-top, 0px);
+	/* Floating sidebar rail: edge inset, width, and how much room app pages
+	 * leave on the left so content clears the rail. */
+	--sidebar-edge: 0.75rem;
+	--sidebar-width: 3.25rem;
+	--sidebar-clearance: calc(
+		var(--sidebar-edge) +
+		var(--sidebar-width) +
+		0.875rem +
+		env(safe-area-inset-left, 0px)
+	);
 	/* The iPhone home indicator strip, read by the grid's edge auto-scroll. */
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--shadow-x: 0;
@@ -152,16 +163,31 @@
 @media (min-width: 40rem) {
 	:root {
 		--page-gutter: 1.5rem;
-		--page-pad-top: 2.5rem;
-		--page-pad-bottom: 3.5rem;
+		--page-pad-top: 3rem;
+		--page-pad-bottom: 4.5rem;
+		--sidebar-edge: 1rem;
+		--sidebar-width: 3.75rem;
+		--sidebar-clearance: calc(
+			var(--sidebar-edge) +
+			var(--sidebar-width) +
+			1.5rem +
+			env(safe-area-inset-left, 0px)
+		);
 	}
 }
 
 @media (min-width: 64rem) {
 	:root {
 		--page-gutter: 2rem;
-		--page-pad-top: 3rem;
-		--page-pad-bottom: 4rem;
+		--page-pad-top: 3.5rem;
+		--page-pad-bottom: 5rem;
+		--sidebar-edge: 1.25rem;
+		--sidebar-clearance: calc(
+			var(--sidebar-edge) +
+			var(--sidebar-width) +
+			1.75rem +
+			env(safe-area-inset-left, 0px)
+		);
 	}
 }
 
@@ -243,6 +269,11 @@
 
 	.page-shell[data-width="narrow"] {
 		max-width: var(--page-max-narrow);
+	}
+
+	/* Pages with the floating sidebar keep the rail's column clear. */
+	.app-main {
+		padding-left: var(--sidebar-clearance);
 	}
 }
 
