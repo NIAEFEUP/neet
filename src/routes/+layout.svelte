@@ -10,9 +10,7 @@ import type { LayoutProps } from "./$types";
 let { data, children }: LayoutProps = $props();
 const isHome = $derived(page.route.id === "/");
 /** The login page owns the whole viewport; no app chrome around it. */
-const isBare = $derived(
-	isHome || page.route.id === "/login" || page.route.id === "/demo/time-picker",
-);
+const isBare = $derived(isHome || page.route.id === "/login");
 const user = $derived(data.user ?? null);
 const initial = $derived(user?.name.trim().charAt(0).toUpperCase() || "?");
 

@@ -2,7 +2,7 @@ import { redirect } from "@sveltejs/kit";
 import type { LayoutServerLoad } from "./$types";
 
 /** Routes reachable without a session. Everything else redirects to /login. */
-const PUBLIC_PATHS = new Set(["/", "/login", "/demo/time-picker"]);
+const PUBLIC_PATHS = new Set(["/", "/login"]);
 
 /**
  * Exposes the signed-in member to the app shell. Until the auth `handle` hook
