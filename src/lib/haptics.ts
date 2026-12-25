@@ -18,6 +18,7 @@
  *   The catch is that a switch swallows the touch it receives, so a drag that
  *   starts on that surface does not scroll the page.
  */
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const TICK_INTERVAL_MS = 32;
 const IOS_DRAG_GRACE_MS = 225;
 /**
@@ -71,7 +72,7 @@ function supportsIosSwitchHaptics() {
 function prefersReducedMotion() {
 	return (
 		typeof window !== "undefined" &&
-		window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		window.matchMedia(REDUCED_MOTION_QUERY).matches
 	);
 }
 
@@ -124,51 +125,112 @@ type TapOverlayOptions = {
 };
 
 function mountTapOverlay(node: HTMLElement, options: TapOverlayOptions) {
-	if (!supportsIosSwitchHaptics() || prefersReducedMotion()) return;
+	if (!supportsIosSwitchHaptics() || typeof window === "undefined") return;
 
-	const restorePosition = ensurePositioned(node);
-	const label = document.createElement("label");
-	label.setAttribute("aria-hidden", "true");
-	label.dataset.hapticOverlay = "";
-	Object.assign(label.style, {
-		position: "absolute",
-		inset: "0",
-		display: "block",
-		touchAction: "manipulation",
-		cursor: "inherit",
-		borderRadius: getComputedStyle(node).borderRadius,
-	});
-	label.style.setProperty("-webkit-tap-highlight-color", "transparent");
+	const media = window.matchMedia(REDUCED_MOTION_QUERY);
+	let dispose: (() => void) | undefined;
 
-	const input = createSwitchInput();
-	Object.assign(input.style, {
-		position: "absolute",
-		width: "1px",
-		height: "1px",
-		margin: "0",
-		visibility: "hidden",
-	});
-	label.append(input);
-
-	if (options.onTap) {
-		const onTap = options.onTap;
-		// Let a tap reach the callback and the switch, but keep scroll gestures
-		// and the host's own pointer handlers out of the overlay's way.
-		label.addEventListener("pointerdown", (event) => {
-			event.stopPropagation();
+	function createOverlay() {
+		const restorePosition = ensurePositioned(node);
+		const controller = new AbortController();
+		const { signal } = controller;
+		const label = document.createElement("label");
+		label.setAttribute("aria-hidden", "true");
+		label.dataset.hapticOverlay = "";
+		Object.assign(label.style, {
+			position: "absolute",
+			inset: "0",
+			display: "block",
+			touchAction: "manipulation",
+			cursor: "inherit",
+			borderRadius: getComputedStyle(node).borderRadius,
 		});
-		label.addEventListener("click", (event) => {
-			event.stopPropagation();
-			onTap(event);
+		label.style.setProperty("-webkit-tap-highlight-color", "transparent");
+
+		const input = createSwitchInput();
+		Object.assign(input.style, {
+			position: "absolute",
+			width: "1px",
+			height: "1px",
+			margin: "0",
+			visibility: "hidden",
 		});
+		label.append(input);
+
+		if (options.onTap) {
+			const onTap = options.onTap;
+			let pressStarted = false;
+			// Let a tap reach the callback and the switch, but keep scroll gestures
+			// and the host's own pointer handlers out of the overlay's way.
+			label.addEventListener(
+				"pointerdown",
+				(event) => {
+					event.stopPropagation();
+					pressStarted = true;
+					try {
+						// Keep the click on the label even when the finger drifts off it,
+						// otherwise WebKit retargets the click to the common ancestor.
+						label.setPointerCapture(event.pointerId);
+					} catch {
+						// Capture is best-effort; the fallback below still runs the tap.
+					}
+				},
+				{ signal },
+			);
+			label.addEventListener(
+				"click",
+				(event) => {
+					event.stopPropagation();
+					pressStarted = false;
+					onTap(event);
+				},
+				{ signal },
+			);
+			label.addEventListener(
+				"pointercancel",
+				() => {
+					pressStarted = false;
+				},
+				{ signal },
+			);
+			node.addEventListener(
+				"click",
+				(event) => {
+					if (!pressStarted) return;
+					pressStarted = false;
+					if (event.target !== node) return;
+					event.stopPropagation();
+					onTap(event);
+				},
+				{ signal },
+			);
+		}
+
+		if (options.prepend) node.prepend(label);
+		else node.append(label);
+
+		return () => {
+			controller.abort();
+			label.remove();
+			restorePosition();
+		};
 	}
 
-	if (options.prepend) node.prepend(label);
-	else node.append(label);
+	function applyPreference() {
+		if (media.matches) {
+			dispose?.();
+			dispose = undefined;
+		} else if (!dispose) {
+			dispose = createOverlay();
+		}
+	}
+
+	applyPreference();
+	media.addEventListener("change", applyPreference);
 
 	return () => {
-		label.remove();
-		restorePosition();
+		media.removeEventListener("change", applyPreference);
+		dispose?.();
 	};
 }
 
@@ -182,10 +244,7 @@ export function hapticTapBackdrop(onTap: (event: MouseEvent) => void) {
 	return (node: HTMLElement) => mountTapOverlay(node, { prepend: true, onTap });
 }
 
-/** Add native iOS drag ticks to a surface that already handles its own pointer drag. */
-export function hapticDragSurface(node: HTMLElement) {
-	if (!supportsIosSwitchHaptics() || prefersReducedMotion()) return;
-
+function createDragSurface(node: HTMLElement) {
 	const restorePosition = ensurePositioned(node);
 	const clip = document.createElement("div");
 	clip.setAttribute("aria-hidden", "true");
@@ -349,5 +408,30 @@ export function hapticDragSurface(node: HTMLElement) {
 		cancelAnimationFrame(frame);
 		clip.remove();
 		restorePosition();
+	};
+}
+
+/** Add native iOS drag ticks to a surface that already handles its own pointer drag. */
+export function hapticDragSurface(node: HTMLElement) {
+	if (!supportsIosSwitchHaptics() || typeof window === "undefined") return;
+
+	const media = window.matchMedia(REDUCED_MOTION_QUERY);
+	let destroy: (() => void) | undefined;
+
+	function applyPreference() {
+		if (media.matches) {
+			destroy?.();
+			destroy = undefined;
+		} else if (!destroy) {
+			destroy = createDragSurface(node);
+		}
+	}
+
+	applyPreference();
+	media.addEventListener("change", applyPreference);
+
+	return () => {
+		media.removeEventListener("change", applyPreference);
+		destroy?.();
 	};
 }
