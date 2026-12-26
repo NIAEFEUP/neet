@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -61,10 +62,35 @@
 	--page-max-form: 56rem; /* 896px */
 	--page-max-narrow: 28rem; /* 448px */
 	--page-gutter: 1rem;
-	--page-pad-top: 2rem;
-	--page-pad-bottom: 3rem;
-	/* The sticky site header, and everything that sticks or scrolls under it. */
-	--header-h: calc(3rem + env(safe-area-inset-top, 0px));
+	--page-pad-top: 1rem;
+	--page-pad-bottom: 2.5rem;
+	/* App shell: gray canvas, floating sidebar, and a white content card. */
+	--app-bg: #f5f5f4;
+	--card-gap: 0.75rem;
+	--card-bg: #ffffff;
+	--card-border: #eaeae8;
+	--card-radius: 0.875rem;
+	--card-shadow:
+		0 1px 2px rgb(16 24 40 / 0.04), 0 10px 28px -18px rgb(16 24 40 / 0.12);
+	--main-card-top: calc(
+		var(--sidebar-edge) +
+		3.75rem +
+		2px +
+		0.5rem +
+		env(safe-area-inset-top, 0px)
+	);
+	--main-card-left: calc(var(--card-gap) + env(safe-area-inset-left, 0px));
+	--main-card-right: calc(var(--card-gap) + env(safe-area-inset-right, 0px));
+	--main-card-bottom: calc(var(--card-gap) + env(safe-area-inset-bottom, 0px));
+	/* Floating sidebar: edge inset, width, and how much room app pages leave
+	 * around it. On phones the rail becomes a floating top bar, so the page
+	 * clears it from above instead of from the left. */
+	--sidebar-edge: 0.75rem;
+	--sidebar-edge-y: var(--sidebar-edge);
+	--sidebar-width: 3.25rem;
+	--sidebar-clearance: 0px;
+	/* Sticky content now sticks to the top of the scrolling card itself. */
+	--header-h: 0px;
 	/* The iPhone home indicator strip, read by the grid's edge auto-scroll. */
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--shadow-x: 0;
@@ -151,17 +177,39 @@
 
 @media (min-width: 40rem) {
 	:root {
-		--page-gutter: 1.5rem;
-		--page-pad-top: 2.5rem;
-		--page-pad-bottom: 3.5rem;
+		--page-gutter: 1.25rem;
+		--page-pad-top: 1.75rem;
+		--page-pad-bottom: 3rem;
+		--card-gap: 0.75rem;
+		--sidebar-edge: 0.1rem;
+		--sidebar-edge-y: 0.75rem;
+		--sidebar-width: 3.25rem;
+		--sidebar-clearance: calc(
+			var(--sidebar-edge) +
+			var(--sidebar-width) +
+			0.1rem +
+			env(safe-area-inset-left, 0px)
+		);
+		--main-card-top: 0.75rem;
+		--main-card-left: var(--sidebar-clearance);
+		--main-card-right: var(--card-gap);
+		--main-card-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		--header-h: 0px;
 	}
 }
 
 @media (min-width: 64rem) {
 	:root {
-		--page-gutter: 2rem;
-		--page-pad-top: 3rem;
-		--page-pad-bottom: 4rem;
+		--page-gutter: 1.5rem;
+		--page-pad-top: 2rem;
+		--page-pad-bottom: 3.5rem;
+		--sidebar-edge: 0.1rem;
+		--sidebar-clearance: calc(
+			var(--sidebar-edge) +
+			var(--sidebar-width) +
+			0.1rem +
+			env(safe-area-inset-left, 0px)
+		);
 	}
 }
 
@@ -244,6 +292,25 @@
 	.page-shell[data-width="narrow"] {
 		max-width: var(--page-max-narrow);
 	}
+
+	/* App pages live on a rounded content card beside the floating sidebar.
+	 * The card always fits the viewport; its content scrolls inside it. */
+	.app-main {
+		height: calc(100dvh - var(--main-card-top) - var(--main-card-bottom));
+		margin: var(--main-card-top) var(--main-card-right) var(--main-card-bottom)
+			var(--main-card-left);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		background: var(--card-bg);
+		border: 1px solid var(--card-border);
+		border-radius: var(--card-radius);
+		box-shadow: var(--card-shadow);
+	}
+
+	.bare-main {
+		min-height: 100dvh;
+		padding-bottom: env(safe-area-inset-bottom, 0px);
+	}
 }
 
 @layer base {
@@ -255,9 +322,25 @@
 		-webkit-text-size-adjust: 100%;
 		overscroll-behavior: none;
 	}
+
 	body {
 		@apply bg-background text-foreground;
 		overscroll-behavior: none;
+	}
+	html:has(.app-main),
+	body:has(.app-main) {
+		height: 100dvh;
+		overflow: hidden;
+	}
+	body:has(.app-main) {
+		background-color: var(--app-bg);
+	}
+	html.nav-panel-open,
+	html.nav-panel-open body {
+		overflow: hidden;
+	}
+	html.nav-panel-open .app-main {
+		overflow: hidden;
 	}
 	button,
 	a,
