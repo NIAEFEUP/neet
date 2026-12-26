@@ -185,7 +185,7 @@ async function signOut() {
 			>
 				{#if activeEvent && activeEventColor}
 					<span
-						class="tile flex size-8 shrink-0 items-center justify-center font-semibold text-[12px] tracking-[-0.01em]"
+						class="tile flex size-7 shrink-0 items-center justify-center font-semibold text-[11px] tracking-[-0.01em]"
 						style:background-color={activeEventColor.background}
 						style:color={activeEventColor.foreground}
 					>
@@ -195,7 +195,7 @@ async function signOut() {
 						{activeEvent.title}
 					</span>
 				{:else}
-					<span class="tile grid size-8 shrink-0 place-items-center rail-subtle rail-text-60">
+					<span class="tile grid size-7 shrink-0 place-items-center rail-subtle rail-text-60">
 						<ListIcon class="size-4" aria-hidden="true" />
 					</span>
 					<span class="flex-1 font-medium text-[13px] rail-text-80">
@@ -318,7 +318,7 @@ async function signOut() {
 								)}
 							>
 								<span
-									class="tile flex size-8 shrink-0 items-center justify-center font-semibold text-[12px] tracking-[-0.01em]"
+									class="tile flex size-7 shrink-0 items-center justify-center font-semibold text-[11px] tracking-[-0.01em]"
 									style:background-color={color.background}
 									style:color={color.foreground}
 								>
@@ -346,8 +346,8 @@ async function signOut() {
 									: "rail-text-70 rail-hover",
 							)}
 						>
-							<span class="tile grid size-8 shrink-0 place-items-center rail-subtle rail-text-60">
-								<PlusIcon class="size-4" aria-hidden="true" />
+							<span class="tile grid size-7 shrink-0 place-items-center rail-subtle rail-text-60">
+								<PlusIcon class="size-3.5" aria-hidden="true" />
 							</span>
 							New event
 						</a>
@@ -435,7 +435,7 @@ async function signOut() {
 								style:--event-bg={color.background}
 								style:--event-bg-hover={color.backgroundHover}
 								style:--event-fg={color.foreground}
-								class="event-badge tile flex size-8 shrink-0 items-center justify-center font-semibold text-[12px] tracking-[-0.01em] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] active:scale-[0.97]"
+								class="event-badge tile flex size-7 shrink-0 items-center justify-center font-semibold text-[11px] tracking-[-0.01em] transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] active:scale-[0.97]"
 							>
 								{initialOf(event.title)}
 							</a>
@@ -460,7 +460,7 @@ async function signOut() {
 							aria-label="New event"
 							aria-current={isCreating ? "page" : undefined}
 							class={cn(
-								"create-button tile flex size-8 shrink-0 items-center justify-center rail-text-45 transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] rail-hover-strong active:scale-[0.97]",
+								"create-button tile flex size-7 shrink-0 items-center justify-center rail-text-45 transition-transform duration-100 ease-[var(--ease-out)] hover:scale-[1.03] rail-hover-strong active:scale-[0.97]",
 								isCreating && "rail-active rail-text",
 							)}
 						>
@@ -482,13 +482,6 @@ async function signOut() {
 
 <style>
 	.rail {
-		--rail-bg: #ffffff;
-		--rail-border: #e8e8e8;
-		--rail-shadow:
-			0 1px 3px rgb(16 24 40 / 0.03),
-			0 8px 24px rgb(16 24 40 / 0.055),
-			0 20px 56px rgb(16 24 40 / 0.08),
-			inset 0 1px 0 rgb(255 255 255 / 0.95);
 		--rail-fg: #0a0a0a;
 		--rail-fg-rgb: 10 10 10;
 		--rail-ring: rgb(10 10 10 / 0.45);
@@ -497,22 +490,18 @@ async function signOut() {
 		--rail-avatar-bg: #ededed;
 		--rail-avatar-fg: #0a0a0a;
 		--rail-error: #b42318;
-		--rail-ring-offset: var(--rail-bg);
+		--rail-ring-offset: var(--app-bg);
 		position: fixed;
 		z-index: 50;
-		top: calc(var(--sidebar-edge) + env(safe-area-inset-top, 0px));
-		bottom: calc(var(--sidebar-edge) + env(safe-area-inset-bottom, 0px));
+		top: calc(var(--sidebar-edge-y) + env(safe-area-inset-top, 0px));
+		bottom: calc(var(--sidebar-edge-y) + env(safe-area-inset-bottom, 0px));
 		left: calc(var(--sidebar-edge) + env(safe-area-inset-left, 0px));
 		display: flex;
 		width: var(--sidebar-width);
 		flex-direction: column;
 		align-items: center;
 		gap: 1rem;
-		padding: 1rem 0;
-		background: var(--rail-bg);
-		border: 1px solid var(--rail-border);
-		border-radius: 18px;
-		box-shadow: var(--rail-shadow);
+		padding: 0.5rem 0;
 	}
 
 	.rail :where(a, button):focus-visible {
@@ -615,13 +604,13 @@ async function signOut() {
 		position: absolute;
 		top: 0.5rem;
 		left: 50%;
-		width: 2rem;
-		height: 2rem;
+		width: 1.75rem;
+		height: 1.75rem;
 		pointer-events: none;
 		box-shadow:
 			0 0 0 2px var(--rail-ring-offset),
 			0 0 0 4px var(--rail-ring);
-		transform: translate(-50%, calc(var(--active-index) * 2.75rem));
+		transform: translate(-50%, calc(var(--active-index) * 2.5rem));
 		transition: transform 200ms var(--ease-out);
 	}
 
@@ -632,11 +621,6 @@ async function signOut() {
 	}
 
 	@supports (corner-shape: squircle) {
-		.rail {
-			border-radius: 22px;
-			corner-shape: squircle;
-		}
-
 		.tile {
 			border-radius: 12px;
 			corner-shape: squircle;
@@ -645,7 +629,7 @@ async function signOut() {
 
 	@media (max-width: 39.999rem) {
 		.rail {
-			top: calc(var(--sidebar-edge) + env(safe-area-inset-top, 0px));
+			top: calc(var(--sidebar-edge-y) + env(safe-area-inset-top, 0px));
 			right: calc(var(--sidebar-edge) + env(safe-area-inset-right, 0px));
 			bottom: auto;
 			width: auto;
@@ -669,11 +653,14 @@ async function signOut() {
 			display: grid;
 			width: 100%;
 			grid-template-rows: 0fr;
+			background: var(--app-bg);
+			border-radius: 0 0 14px 14px;
 			transition: grid-template-rows 220ms var(--ease-out);
 		}
 
 		.mobile-panel[data-open="true"] {
 			grid-template-rows: 1fr;
+			box-shadow: 0 18px 36px -18px rgb(16 24 40 / 0.22);
 		}
 
 		.mobile-panel-clip {
