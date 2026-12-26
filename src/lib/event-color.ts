@@ -1,31 +1,29 @@
 export type EventBadgeColor = {
 	background: string;
 	backgroundHover: string;
+	foreground: string;
 };
 
 const FALLBACK_BADGE_COLOR: EventBadgeColor = {
-	background: "#FB1000",
-	backgroundHover: "#E70F00",
+	background: "#E23744",
+	backgroundHover: "#CB313D",
+	foreground: "#FFF7ED",
 };
 
-/** Warm off-white that reads softer than pure white on the vibrant fills. */
-export const EVENT_BADGE_FOREGROUND = "#FFF7ED";
-
 /**
- * Vibrant badge fills that pop against the `#171717` sidebar rail. Each fill
- * keeps its original hue and is darkened only enough to stay readable with the
- * warm off-white initials.
+ * Vibrant, cheerful badge fills for the paper sidebar: coral, orange, green,
+ * teal, sky, blue, purple, magenta and pink, with warm off-white initials.
  */
 export const EVENT_BADGE_COLORS: readonly EventBadgeColor[] = [
 	FALLBACK_BADGE_COLOR,
-	{ background: "#D75500", backgroundHover: "#C64E00" },
-	{ background: "#AA7200", backgroundHover: "#9C6900" },
-	{ background: "#6A8810", backgroundHover: "#627D0F" },
-	{ background: "#1E9059", backgroundHover: "#1C8452" },
-	{ background: "#1E8D84", backgroundHover: "#1C8279" },
-	{ background: "#0A88B5", backgroundHover: "#097DA7" },
-	{ background: "#4C73FF", backgroundHover: "#466AEB" },
-	{ background: "#F90062", backgroundHover: "#E5005A" },
+	{ background: "#E85D08", backgroundHover: "#D15307", foreground: "#FFF7ED" },
+	{ background: "#1E9E58", backgroundHover: "#1B8E4F", foreground: "#FFF7ED" },
+	{ background: "#12968F", backgroundHover: "#10857F", foreground: "#FFF7ED" },
+	{ background: "#168FD0", backgroundHover: "#147FBA", foreground: "#FFF7ED" },
+	{ background: "#2F63F2", backgroundHover: "#2A59DA", foreground: "#FFF7ED" },
+	{ background: "#9233F5", backgroundHover: "#832EDC", foreground: "#FFF7ED" },
+	{ background: "#C83DE0", backgroundHover: "#B437C9", foreground: "#FFF7ED" },
+	{ background: "#E63177", backgroundHover: "#CF2C6B", foreground: "#FFF7ED" },
 ];
 
 /** FNV-1a with a Murmur-style finalizer for a well-spread 32-bit hash. */
