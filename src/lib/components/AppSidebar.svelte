@@ -296,8 +296,8 @@ async function signOut() {
 		>
 			<div class="mobile-panel-clip">
 				<div class="mobile-panel-scroll">
-					<div class="rail-divider mx-3 h-px"></div>
-					<div class="flex flex-col gap-0.5 px-2 py-2">
+					<div class="rail-divider mx-4 h-px"></div>
+					<div class="flex flex-col gap-0.5 px-3 py-2">
 						{#if events.length === 0}
 							<p class="px-2.5 py-3 text-[13px] rail-text-70">
 								No events yet.
@@ -365,8 +365,8 @@ async function signOut() {
 			>
 				<div class="mobile-panel-clip">
 					<div class="mobile-panel-scroll">
-						<div class="rail-divider mx-3 h-px"></div>
-						<div class="flex flex-col gap-0.5 px-2 py-2">
+						<div class="rail-divider mx-4 h-px"></div>
+						<div class="flex flex-col gap-0.5 px-3 py-2">
 							<div class="flex min-h-12 items-center gap-3 px-2.5 py-2">
 								<span class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full rail-avatar font-semibold text-[11px]">
 									{#if user.image}
@@ -651,16 +651,15 @@ async function signOut() {
 
 		.mobile-panel {
 			display: grid;
-			width: 100%;
+			width: 100vw;
+			margin-inline: calc(50% - 50vw);
 			grid-template-rows: 0fr;
 			background: var(--app-bg);
-			border-radius: 0 0 14px 14px;
 			transition: grid-template-rows 220ms var(--ease-out);
 		}
 
 		.mobile-panel[data-open="true"] {
 			grid-template-rows: 1fr;
-			box-shadow: 0 18px 36px -18px rgb(16 24 40 / 0.22);
 		}
 
 		.mobile-panel-clip {
