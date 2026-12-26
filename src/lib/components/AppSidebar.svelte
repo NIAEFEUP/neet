@@ -299,7 +299,7 @@ async function signOut() {
 					<div class="rail-divider mx-3 h-px"></div>
 					<div class="flex flex-col gap-0.5 px-2 py-2">
 						{#if events.length === 0}
-							<p class="px-2.5 py-3 text-[13px] rail-text-55">
+							<p class="px-2.5 py-3 text-[13px] rail-text-70">
 								No events yet.
 							</p>
 						{/if}
@@ -385,7 +385,7 @@ async function signOut() {
 									<span class="truncate font-medium text-[13px] rail-text leading-tight">
 										{user.name}
 									</span>
-									<span class="truncate text-[12px] rail-text-50 leading-tight">
+									<span class="truncate text-[12px] rail-text-70 leading-tight">
 										{user.email}
 									</span>
 								</div>
@@ -491,8 +491,8 @@ async function signOut() {
 			inset 0 1px 0 rgb(255 255 255 / 0.95);
 		--rail-fg: #0a0a0a;
 		--rail-fg-rgb: 10 10 10;
-		--rail-ring: rgb(10 10 10 / 0.25);
-		--rail-ring-open: rgb(10 10 10 / 0.35);
+		--rail-ring: rgb(10 10 10 / 0.45);
+		--rail-ring-open: rgb(10 10 10 / 0.55);
 		--rail-focus: #0a0a0a;
 		--rail-avatar-bg: #ededed;
 		--rail-avatar-fg: #0a0a0a;
