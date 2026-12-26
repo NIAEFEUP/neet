@@ -31,11 +31,7 @@ const isBare = $derived(isHome || page.route.id === "/login");
 <main
 	id="main-content"
 	tabindex="-1"
-	class={isHome ? "home-main" : isBare ? undefined : "app-main"}
-	style:min-height={isHome ? undefined : "calc(100dvh - var(--header-h))"}
-	style:padding-bottom={isHome
-		? undefined
-		: "env(safe-area-inset-bottom, 0px)"}
+	class={isHome ? "home-main" : isBare ? "bare-main" : "app-main"}
 >
 	{@render children()}
 </main>
