@@ -62,7 +62,7 @@
 	--page-max-form: 56rem; /* 896px */
 	--page-max-narrow: 28rem; /* 448px */
 	--page-gutter: 1rem;
-	--page-pad-top: 2.5rem;
+	--page-pad-top: 1rem;
 	--page-pad-bottom: 3.5rem;
 	/* Floating sidebar: edge inset, width, and how much room app pages leave
 	 * around it. On phones the rail becomes a floating top bar, so the page
@@ -70,12 +70,6 @@
 	--sidebar-edge: 0.75rem;
 	--sidebar-width: 3.25rem;
 	--sidebar-clearance: 0px;
-	--main-top-clearance: calc(
-		var(--sidebar-edge) +
-		3.75rem +
-		1rem +
-		env(safe-area-inset-top, 0px)
-	);
 	/* Where sticky content sits under the browser/notch chrome and mobile bar. */
 	--header-h: calc(
 		var(--sidebar-edge) +
@@ -83,6 +77,7 @@
 		2px +
 		env(safe-area-inset-top, 0px)
 	);
+	--main-top-clearance: var(--header-h);
 	/* The iPhone home indicator strip, read by the grid's edge auto-scroll. */
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--shadow-x: 0;
