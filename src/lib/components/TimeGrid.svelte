@@ -136,6 +136,7 @@ let touchGesture = false;
 /** The grid the gesture started on, its day labels, and the iOS home strip. */
 let gestureGrid: HTMLElement | null = null;
 let gestureHeader: Element | null = null;
+let gestureScroller: HTMLElement | null = null;
 let safeBottom = 0;
 /** Where the press landed, and where the pointer last was. */
 let startPoint = { x: 0, y: 0 };
@@ -152,6 +153,7 @@ function resetPointer() {
 	touchGesture = false;
 	gestureGrid = null;
 	gestureHeader = null;
+	gestureScroller = null;
 	gestureMoved = false;
 	if (edgeScrollFrame !== null) {
 		cancelAnimationFrame(edgeScrollFrame);
@@ -164,22 +166,25 @@ function resetPointer() {
 onDestroy(resetPointer);
 
 /**
- * Scrolls the page while a paint drag is held near the top or bottom edge, so
- * a block taller than the screen can be painted in one go. Runs every frame
- * because the finger can sit still while the page moves under it, and the cell
- * under it changes all the same.
+ * Scrolls the active content card while a paint drag is held near the top or
+ * bottom edge, so a block taller than the screen can be painted in one go.
+ * Runs every frame because the finger can sit still while the card moves under
+ * it, and the cell under it changes all the same.
  */
 function edgeScroll() {
 	edgeScrollFrame = requestAnimationFrame(edgeScroll);
 	if (!gestureMoved || !gestureGrid || !gestureHeader) return;
 
-	// The day labels stick under the site header, so the visible top of the grid
-	// is their bottom edge, not the viewport's. At the bottom, the iPhone home
-	// indicator strip belongs to the system: a drag into it can be taken over
-	// as a gesture and cancelled, so the zone starts above it.
+	// The day labels stick to the top of the card scrollport, so the visible top
+	// of the grid is their bottom edge, not the viewport's. The bottom boundary
+	// is the card's bottom edge; without a card we fall back to the viewport,
+	// leaving room for the iPhone home indicator strip.
 	const headerRect = gestureHeader.getBoundingClientRect();
 	const gridRect = gestureGrid.getBoundingClientRect();
-	const visibleBottom = window.innerHeight - safeBottom;
+	const scrollerRect = gestureScroller?.getBoundingClientRect();
+	const visibleBottom = scrollerRect
+		? scrollerRect.bottom
+		: window.innerHeight - safeBottom;
 
 	let delta = 0;
 	const fromTop = lastPoint.y - headerRect.bottom;
@@ -196,7 +201,11 @@ function edgeScroll() {
 	}
 	if (delta === 0) return;
 
-	window.scrollBy(0, delta);
+	if (gestureScroller) {
+		gestureScroller.scrollBy({ top: delta });
+	} else {
+		window.scrollBy(0, delta);
+	}
 	const coord = cellAt(lastPoint.x, lastPoint.y);
 	if (coord) gridState.updateDrag(coord);
 }
@@ -241,6 +250,7 @@ function handlePointerDown(event: PointerEvent) {
 	// `pointerup`, and the edge scroll would keep running and painting.
 	gestureGrid.setPointerCapture(event.pointerId);
 	gestureHeader = gestureGrid.querySelector('[role="columnheader"]');
+	gestureScroller = gestureGrid.closest<HTMLElement>(".app-main");
 	safeBottom =
 		Number.parseFloat(
 			getComputedStyle(gestureGrid).getPropertyValue("--safe-bottom"),
