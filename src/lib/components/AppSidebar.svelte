@@ -650,9 +650,15 @@ async function signOut() {
 		}
 
 		.mobile-panel {
+			position: fixed;
+			top: calc(
+				var(--sidebar-edge-y) +
+				3.75rem +
+				env(safe-area-inset-top, 0px)
+			);
+			left: 0;
+			right: 0;
 			display: grid;
-			width: 100vw;
-			margin-inline: calc(50% - 50vw);
 			grid-template-rows: 0fr;
 			background: var(--app-bg);
 			transition: grid-template-rows 220ms var(--ease-out);
@@ -671,6 +677,8 @@ async function signOut() {
 			max-height: min(62dvh, 24rem);
 			overflow-y: auto;
 			overscroll-behavior: contain;
+			padding-inline: env(safe-area-inset-left, 0px)
+				env(safe-area-inset-right, 0px);
 		}
 
 		.sidebar-home::after,
