@@ -31,48 +31,79 @@ function cardScrollKey(): string | null {
 		: null;
 }
 
+let mainElement: HTMLElement | null = null;
+let renderedKey: string | null = null;
+let scrollFrame: number | null = null;
+let pendingSave: { key: string; top: number } | null = null;
+
+function writeCardScrollPosition(key: string, top: number) {
+	const positions = readCardScrollPositions();
+	positions[key] = top;
+	try {
+		sessionStorage.setItem(CARD_SCROLL_KEY, JSON.stringify(positions));
+	} catch {
+		// Storage can be unavailable in private modes; nav still works.
+	}
+}
+
+function flushPendingCardScroll() {
+	if (scrollFrame !== null) {
+		cancelAnimationFrame(scrollFrame);
+		scrollFrame = null;
+	}
+	if (!pendingSave) return;
+	writeCardScrollPosition(pendingSave.key, pendingSave.top);
+	pendingSave = null;
+}
+
 onMount(() => {
-	const main = document.getElementById("main-content");
-	if (!main) return;
+	mainElement = document.getElementById("main-content");
+	if (!mainElement) return;
+	renderedKey = cardScrollKey();
 
-	let frame: number | null = null;
-	const saveScroll = () => {
-		frame = null;
-		const key = cardScrollKey();
-		if (!key || !main.classList.contains("app-main")) return;
-		const positions = readCardScrollPositions();
-		positions[key] = main.scrollTop;
-		try {
-			sessionStorage.setItem(CARD_SCROLL_KEY, JSON.stringify(positions));
-		} catch {
-			// Storage can be unavailable in private modes; nav still works.
-		}
-	};
 	const handleScroll = () => {
-		if (frame !== null) return;
-		frame = requestAnimationFrame(saveScroll);
+		const main = mainElement;
+		if (!main?.classList.contains("app-main") || !renderedKey) return;
+		pendingSave = { key: renderedKey, top: main.scrollTop };
+		if (scrollFrame !== null) return;
+		scrollFrame = requestAnimationFrame(() => {
+			scrollFrame = null;
+			const save = pendingSave;
+			pendingSave = null;
+			if (save) writeCardScrollPosition(save.key, save.top);
+		});
 	};
 
-	main.addEventListener("scroll", handleScroll, { passive: true });
+	mainElement.addEventListener("scroll", handleScroll, { passive: true });
 	return () => {
-		main.removeEventListener("scroll", handleScroll);
-		if (frame !== null) cancelAnimationFrame(frame);
+		mainElement?.removeEventListener("scroll", handleScroll);
+		if (scrollFrame !== null) cancelAnimationFrame(scrollFrame);
+		scrollFrame = null;
+		pendingSave = null;
 	};
 });
 
 afterNavigate(async (navigation) => {
 	await tick();
+	flushPendingCardScroll();
+
 	const main = document.getElementById("main-content");
 	if (!(main instanceof HTMLElement) || !main.classList.contains("app-main")) {
 		return;
 	}
 
-	if (navigation.type === "popstate") {
-		const key = cardScrollKey();
-		const saved = key ? readCardScrollPositions()[key] : undefined;
+	renderedKey = cardScrollKey();
+
+	if (navigation.type === "popstate" || navigation.type === "enter") {
+		const saved = renderedKey
+			? readCardScrollPositions()[renderedKey]
+			: undefined;
 		main.scrollTop = typeof saved === "number" ? saved : 0;
 		return;
 	}
+
+	// SvelteKit has already scrolled the requested fragment target; keep it.
+	if (navigation.to?.url.hash) return;
 
 	const sameUrl =
 		navigation.from?.url.pathname === navigation.to?.url.pathname &&
