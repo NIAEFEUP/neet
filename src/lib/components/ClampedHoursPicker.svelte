@@ -1,6 +1,12 @@
 <script lang="ts">
 import { Button } from "$lib/components/ui/button";
-import { hapticTap, hapticTick } from "$lib/haptics";
+import {
+	hapticDragSurface,
+	hapticTap,
+	hapticTapBackdrop,
+	hapticTapTarget,
+	hapticTick,
+} from "$lib/haptics";
 import { cn } from "$lib/utils.js";
 import { DEFAULT_TIME_WINDOW, SLOT_MINUTES } from "../time-window";
 import { formatTime, MINUTES_PER_DAY } from "./time-grid/date-utils";
@@ -437,13 +443,8 @@ function finishBlockDrag(event?: PointerEvent) {
 	preview = null;
 }
 
-function handleTrackPointerDown(event: PointerEvent) {
-	if (event.pointerType === "mouse" && event.button !== 0) return;
-
-	// A press that slides off the rail is still a click-jump, not a selection.
-	event.preventDefault();
-
-	const minute = minuteAt(event.clientX);
+function jumpTo(clientX: number) {
+	const minute = minuteAt(clientX);
 	const midpoint = (start + end) / 2;
 
 	if (minute < midpoint) {
@@ -451,6 +452,19 @@ function handleTrackPointerDown(event: PointerEvent) {
 	} else {
 		setWindow(start, Math.max(minute, start + step), true);
 	}
+}
+
+function handleTrackPointerDown(event: PointerEvent) {
+	if (event.pointerType === "mouse" && event.button !== 0) return;
+
+	// A press that slides off the rail is still a click-jump, not a selection.
+	event.preventDefault();
+	jumpTo(event.clientX);
+}
+
+/** iOS taps arrive on the backdrop label so they can also tick the Taptic Engine. */
+function handleTrackTap(event: MouseEvent) {
+	jumpTo(event.clientX);
 }
 
 function moveStart(to: number) {
@@ -510,6 +524,7 @@ function reset() {
 					onclick={reset}
 					disabled={isDefaultWindow}
 					class="h-8 text-muted-foreground sm:h-6"
+					{@attach !isDefaultWindow && hapticTapTarget}
 				>
 					Reset
 				</Button>
@@ -523,6 +538,7 @@ function reset() {
 		role="group"
 		aria-label="Daily hours"
 		onpointerdown={handleTrackPointerDown}
+		{@attach hapticTapBackdrop(handleTrackTap)}
 	>
 		<div
 			class={[
@@ -549,6 +565,7 @@ function reset() {
 			onpointermove={moveBlockDrag}
 			onpointerup={finishBlockDrag}
 			onpointercancel={finishBlockDrag}
+			{@attach hapticDragSurface}
 		>
 			<!-- Cursor feedback for the resize zones. The actual gesture is one
 			     pointer handler on the block, driven by where the press landed. -->
