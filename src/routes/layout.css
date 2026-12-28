@@ -190,7 +190,7 @@
 			0.1rem +
 			env(safe-area-inset-left, 0px)
 		);
-		--main-card-top: 0.75rem;
+		--main-card-top: calc(0.75rem + env(safe-area-inset-top, 0px));
 		--main-card-left: var(--sidebar-clearance);
 		--main-card-right: var(--card-gap);
 		--main-card-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
@@ -311,6 +311,10 @@
 		min-height: 100dvh;
 		padding-bottom: env(safe-area-inset-bottom, 0px);
 	}
+
+	html.nav-panel-open .app-main {
+		overflow-y: hidden;
+	}
 }
 
 @layer base {
@@ -337,9 +341,6 @@
 	}
 	html.nav-panel-open,
 	html.nav-panel-open body {
-		overflow: hidden;
-	}
-	html.nav-panel-open .app-main {
 		overflow: hidden;
 	}
 	button,

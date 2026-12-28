@@ -1,4 +1,6 @@
 <script lang="ts">
+import { onMount, tick } from "svelte";
+import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import "./layout.css";
 import logo from "$lib/assets/favicon.svg";
@@ -9,6 +11,76 @@ let { data, children }: LayoutProps = $props();
 const isHome = $derived(page.route.id === "/");
 /** The login page owns the whole viewport; no app chrome around it. */
 const isBare = $derived(isHome || page.route.id === "/login");
+
+const CARD_SCROLL_KEY = "neet:card-scroll";
+
+function readCardScrollPositions(): Record<string, number> {
+	try {
+		const stored = sessionStorage.getItem(CARD_SCROLL_KEY);
+		return stored ? (JSON.parse(stored) as Record<string, number>) : {};
+	} catch {
+		return {};
+	}
+}
+
+function cardScrollKey(): string | null {
+	const state = history.state as Record<string, unknown> | null;
+	const index = state?.["sveltekit:history"];
+	return typeof index === "number" || typeof index === "string"
+		? String(index)
+		: null;
+}
+
+onMount(() => {
+	const main = document.getElementById("main-content");
+	if (!main) return;
+
+	let frame: number | null = null;
+	const saveScroll = () => {
+		frame = null;
+		const key = cardScrollKey();
+		if (!key || !main.classList.contains("app-main")) return;
+		const positions = readCardScrollPositions();
+		positions[key] = main.scrollTop;
+		try {
+			sessionStorage.setItem(CARD_SCROLL_KEY, JSON.stringify(positions));
+		} catch {
+			// Storage can be unavailable in private modes; nav still works.
+		}
+	};
+	const handleScroll = () => {
+		if (frame !== null) return;
+		frame = requestAnimationFrame(saveScroll);
+	};
+
+	main.addEventListener("scroll", handleScroll, { passive: true });
+	return () => {
+		main.removeEventListener("scroll", handleScroll);
+		if (frame !== null) cancelAnimationFrame(frame);
+	};
+});
+
+afterNavigate(async (navigation) => {
+	await tick();
+	const main = document.getElementById("main-content");
+	if (!(main instanceof HTMLElement) || !main.classList.contains("app-main")) {
+		return;
+	}
+
+	if (navigation.type === "popstate") {
+		const key = cardScrollKey();
+		const saved = key ? readCardScrollPositions()[key] : undefined;
+		main.scrollTop = typeof saved === "number" ? saved : 0;
+		return;
+	}
+
+	const sameUrl =
+		navigation.from?.url.pathname === navigation.to?.url.pathname &&
+		navigation.from?.url.search === navigation.to?.url.search;
+	if (navigation.type === "form" && sameUrl) return;
+
+	main.scrollTop = 0;
+});
 </script>
 
 <svelte:head>
