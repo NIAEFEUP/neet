@@ -571,7 +571,7 @@ onMount(() => {
 	<div class="mt-8">
 		{#if view === "responses"}
 			<div
-				class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-8"
+				class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-8"
 				data-slot-selection-root
 			>
 			<section aria-labelledby="responses-heading" class="min-w-0">
@@ -697,7 +697,7 @@ onMount(() => {
 		<form method="POST" action="?/saveAvailability" use:enhance={handleEnhance}>
 			<input type="hidden" name="selected" value={JSON.stringify(selected)} />
 
-			<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-8">
+			<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-8">
 				<section aria-labelledby="availability-heading" class="min-w-0">
 					<div
 						class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
