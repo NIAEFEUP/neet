@@ -237,6 +237,22 @@ function toggleResponse(id: string) {
 		: [...selectedResponseIds, id];
 }
 
+const handleRemoveGuestEnhance = (guestId: string): SubmitFunction => {
+	return () => {
+		return async ({ result, update }) => {
+			await update();
+			if (result.type !== "success") return;
+
+			if (hoveredResponseId === guestId) hoveredResponseId = null;
+			const remaining = selectedResponseIds.filter(
+				(selectedId) => selectedId !== guestId,
+			);
+			if (remaining.length === 0) showEveryone();
+			else selectedResponseIds = remaining;
+		};
+	};
+};
+
 async function copyLink() {
 	try {
 		await navigator.clipboard.writeText(page.url.href);
@@ -473,7 +489,11 @@ onMount(() => {
 				></span>
 			</label>
 			{#if data.canManage && response.isGuest}
-				<form method="POST" action="?/removeGuestResponse" use:enhance>
+				<form
+					method="POST"
+					action="?/removeGuestResponse"
+					use:enhance={handleRemoveGuestEnhance(response.id)}
+				>
 					<input type="hidden" name="participantId" value={response.id} />
 					<button
 						type="submit"
