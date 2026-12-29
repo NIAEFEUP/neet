@@ -326,6 +326,13 @@
           },
           "Event": {
             "fields": {
+              "allowGuests": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -447,6 +454,9 @@
             },
             "storage": {
               "fields": {
+                "allowGuests": {
+                  "column": "allowGuests"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -582,6 +592,13 @@
                   "kind": "scalar"
                 }
               },
+              "guestTokenHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -597,7 +614,7 @@
                 }
               },
               "userId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -638,7 +655,7 @@
               },
               "user": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "userId"
@@ -660,6 +677,9 @@
                 },
                 "eventId": {
                   "column": "eventId"
+                },
+                "guestTokenHash": {
+                  "column": "guestTokenHash"
                 },
                 "id": {
                   "column": "id"
@@ -1129,6 +1149,15 @@
                 }
               ],
               "columns": {
+                "allowGuests": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
+                  "nullable": false
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "default": {
@@ -1309,6 +1338,11 @@
                   "nativeType": "uuid",
                   "nullable": false
                 },
+                "guestTokenHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "nativeType": "uuid",
@@ -1322,7 +1356,7 @@
                 "userId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
-                  "nullable": false
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -1362,6 +1396,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "eventId",
+                    "guestTokenHash"
+                  ],
+                  "name": "Participant_eventId_guestTokenHash_idx_47cdad54",
+                  "prefix": "Participant_eventId_guestTokenHash_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "eventId"
@@ -1709,7 +1752,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "46b381615b27dfadc37a6ec73afab11a3125c234f3ab5efe8df9d7e64be2d89e"
+    "storageHash": "517333a2848c5522f106521cebbb3fce50c5822d4727129e5adb8cdae3d7899e"
   },
   "execution": {
     "executionHash": "f430ad42c2f08eee1bce3bae4755c747f38d222eee7077a1b2a422d1160c2211",

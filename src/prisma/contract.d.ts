@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'46b381615b27dfadc37a6ec73afab11a3125c234f3ab5efe8df9d7e64be2d89e'>;
+  StorageHashBase<'517333a2848c5522f106521cebbb3fce50c5822d4727129e5adb8cdae3d7899e'>;
 export type ExecutionHash =
   ExecutionHashBase<'f430ad42c2f08eee1bce3bae4755c747f38d222eee7077a1b2a422d1160c2211'>;
 export type ProfileHash =
@@ -274,6 +274,7 @@ export type FieldOutputTypes = {
       readonly status: 'yes' | 'if_need_be';
     };
     readonly Event: {
+      readonly allowGuests: CodecTypes['pg/bool@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly endTime: CodecTypes['pg/text@1']['output'] | null;
@@ -294,9 +295,10 @@ export type FieldOutputTypes = {
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly eventId: CodecTypes['pg/uuid@1']['output'];
+      readonly guestTokenHash: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
-      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'] | null;
     };
     readonly Session: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -353,6 +355,7 @@ export type FieldInputTypes = {
       readonly status: 'yes' | 'if_need_be';
     };
     readonly Event: {
+      readonly allowGuests: CodecTypes['pg/bool@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly endTime: CodecTypes['pg/text@1']['input'] | null;
@@ -373,9 +376,10 @@ export type FieldInputTypes = {
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly eventId: CodecTypes['pg/uuid@1']['input'];
+      readonly guestTokenHash: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
-      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'] | null;
     };
     readonly Session: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -432,6 +436,7 @@ export type StorageColumnTypes = {
       readonly status: 'yes' | 'if_need_be';
     };
     readonly Event: {
+      readonly allowGuests: CodecTypes['pg/bool@1']['output'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly description: CodecTypes['pg/text@1']['output'] | null;
       readonly endTime: CodecTypes['pg/text@1']['output'] | null;
@@ -452,9 +457,10 @@ export type StorageColumnTypes = {
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly eventId: CodecTypes['pg/uuid@1']['output'];
+      readonly guestTokenHash: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly name: CodecTypes['pg/text@1']['output'];
-      readonly userId: CodecTypes['pg/text@1']['output'];
+      readonly userId: CodecTypes['pg/text@1']['output'] | null;
     };
     readonly session: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
@@ -511,6 +517,7 @@ export type StorageColumnInputTypes = {
       readonly status: 'yes' | 'if_need_be';
     };
     readonly Event: {
+      readonly allowGuests: CodecTypes['pg/bool@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly description: CodecTypes['pg/text@1']['input'] | null;
       readonly endTime: CodecTypes['pg/text@1']['input'] | null;
@@ -531,9 +538,10 @@ export type StorageColumnInputTypes = {
     readonly Participant: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly eventId: CodecTypes['pg/uuid@1']['input'];
+      readonly guestTokenHash: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly name: CodecTypes['pg/text@1']['input'];
-      readonly userId: CodecTypes['pg/text@1']['input'];
+      readonly userId: CodecTypes['pg/text@1']['input'] | null;
     };
     readonly session: {
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
@@ -595,6 +603,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'event' | 'participant';
   };
   export type public_Event = {
+    allowGuests: CodecTypes['pg/bool@1']['output'];
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     description: CodecTypes['pg/text@1']['output'] | null;
     endTime: CodecTypes['pg/text@1']['output'] | null;
@@ -622,12 +631,13 @@ export namespace Models {
   export type public_Participant = {
     createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     eventId: CodecTypes['pg/uuid@1']['output'];
+    guestTokenHash: CodecTypes['pg/text@1']['output'] | null;
     id: CodecTypes['pg/uuid@1']['output'];
     name: CodecTypes['pg/text@1']['output'];
-    userId: CodecTypes['pg/text@1']['output'];
+    userId: CodecTypes['pg/text@1']['output'] | null;
     availabilities: public_Availability[];
     event: public_Event;
-    user: public_User;
+    user: public_User | null;
     readonly [RelationKeys]?: 'availabilities' | 'event' | 'user';
   };
   export type public_Session = {
@@ -877,6 +887,15 @@ type ContractBase = Omit<
             };
             readonly Event: {
               columns: {
+                readonly allowGuests: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                };
                 readonly createdAt: {
                   readonly nativeType: 'timestamptz';
                   readonly codecId: 'pg/timestamptz-temporal@1';
@@ -1018,6 +1037,11 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
                 };
+                readonly guestTokenHash: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
                 readonly id: {
                   readonly nativeType: 'uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -1031,12 +1055,18 @@ type ContractBase = Omit<
                 readonly userId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['eventId', 'userId'] }];
               indexes: readonly [
+                {
+                  readonly name: 'Participant_eventId_guestTokenHash_idx_47cdad54';
+                  readonly prefix: 'Participant_eventId_guestTokenHash_idx';
+                  readonly columns: readonly ['eventId', 'guestTokenHash'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'Participant_eventId_idx_6a266d47';
                   readonly prefix: 'Participant_eventId_idx';
@@ -1452,6 +1482,10 @@ type ContractBase = Omit<
           };
           readonly Event: {
             readonly fields: {
+              readonly allowGuests: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1542,6 +1576,7 @@ type ContractBase = Omit<
               readonly table: 'Event';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly allowGuests: { readonly column: 'allowGuests' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly description: { readonly column: 'description' };
                 readonly endTime: { readonly column: 'endTime' };
@@ -1624,6 +1659,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly guestTokenHash: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -1633,7 +1672,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly userId: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
@@ -1664,7 +1703,7 @@ type ContractBase = Omit<
               readonly user: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['userId'];
                   readonly targetFields: readonly ['id'];
@@ -1677,6 +1716,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly eventId: { readonly column: 'eventId' };
+                readonly guestTokenHash: { readonly column: 'guestTokenHash' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly userId: { readonly column: 'userId' };

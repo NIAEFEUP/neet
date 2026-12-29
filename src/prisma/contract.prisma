@@ -58,6 +58,9 @@ model Event {
   finalStartTime DateTime?
   finalEndTime   DateTime?
 
+  // Whether external visitors can respond with a name instead of signing in.
+  allowGuests    Boolean        @default(false)
+
   creators       EventCreator[]
   participants   Participant[]
   availabilities Availability[]
@@ -65,15 +68,18 @@ model Event {
   createdAt      DateTime       @default(now())
 }
 
-/// A member's response to one event. Identity is the signed-in account: one
-/// response per member per event, and `name` is a snapshot of their account
-/// name so the responses list needs no join.
+/// A member's or guest's response to one event. Members are identified by
+/// their signed-in account; guests have no `User` row and are identified by the
+/// hash of a per-event cookie token instead. `name` is a snapshot so the
+/// responses list needs no join.
 model Participant {
   id             Uuid       @id @default(uuid(7))
   name           String
 
-  userId         String
-  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  guestTokenHash String?
 
   eventId        Uuid
   event          Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -84,6 +90,7 @@ model Participant {
 
   @@unique([eventId, userId])
   @@index([eventId])
+  @@index([eventId, guestTokenHash])
 }
 
 model Availability {
