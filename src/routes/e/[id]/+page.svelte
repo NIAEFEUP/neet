@@ -724,10 +724,15 @@ onMount(() => {
 			</p>
 		</section>
 	{:else}
-		<form method="POST" action="?/saveAvailability" use:enhance={handleEnhance}>
-			<input type="hidden" name="selected" value={JSON.stringify(selected)} />
+		<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-8">
+			<form
+				method="POST"
+				action="?/saveAvailability"
+				use:enhance={handleEnhance}
+				class="min-w-0"
+			>
+				<input type="hidden" name="selected" value={JSON.stringify(selected)} />
 
-			<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-8">
 				<section aria-labelledby="availability-heading" class="min-w-0">
 					<div
 						class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
@@ -880,11 +885,10 @@ onMount(() => {
 						</p>
 					{/if}
 				</section>
+			</form>
 
-				{@render responsesSidebar()}
-			</div>
-
-		</form>
+			{@render responsesSidebar()}
+		</div>
 		{/if}
 	</div>
 </div>
