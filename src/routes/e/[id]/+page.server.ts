@@ -24,6 +24,17 @@ import { SLOT_MINUTES } from "$lib/time-window";
 import { db } from "../../../prisma/db";
 import type { Actions, PageServerLoad } from "./$types";
 
+async function isEventCreator(
+	eventId: string,
+	userId: string,
+): Promise<boolean> {
+	const creator = await db.orm.public.EventCreator.where({
+		eventId,
+		userId,
+	}).first();
+	return creator !== null;
+}
+
 export const load: PageServerLoad = async ({
 	params,
 	locals,
@@ -131,6 +142,9 @@ export const load: PageServerLoad = async ({
 			: null,
 		responses,
 		heat,
+		canManage: Boolean(
+			user && event.creators.some((creator) => creator.userId === user.id),
+		),
 	};
 };
 
@@ -316,5 +330,71 @@ export const actions = {
 				message: "Could not save your availability. Please try again.",
 			});
 		}
+	},
+
+	toggleGuestAccess: async ({ request, params, locals }) => {
+		const user = locals.user;
+		if (!user) {
+			return fail(401, { message: "Sign in again to change guest access." });
+		}
+
+		const event = await db.orm.public.Event.where({ id: params.id }).first();
+		if (!event) {
+			return fail(404, { message: "This event no longer exists." });
+		}
+
+		if (!(await isEventCreator(event.id, user.id))) {
+			return fail(403, {
+				message: "Only event creators can change guest access.",
+			});
+		}
+
+		const form = await request.formData();
+		const allowGuests = form.get("allowGuests") === "true";
+
+		await db.orm.public.Event.where({ id: event.id }).update({ allowGuests });
+
+		return { success: true };
+	},
+
+	removeGuestResponse: async ({ request, params, locals }) => {
+		const user = locals.user;
+		if (!user) {
+			return fail(401, { message: "Sign in again to remove a response." });
+		}
+
+		const event = await db.orm.public.Event.where({ id: params.id }).first();
+		if (!event) {
+			return fail(404, { message: "This event no longer exists." });
+		}
+
+		if (!(await isEventCreator(event.id, user.id))) {
+			return fail(403, {
+				message: "Only event creators can remove guest responses.",
+			});
+		}
+
+		const form = await request.formData();
+		const participantId = form.get("participantId")?.toString().trim() ?? "";
+		if (!participantId) {
+			return fail(400, { message: "Missing guest response." });
+		}
+
+		const participant = await db.orm.public.Participant.where({
+			id: participantId,
+			eventId: event.id,
+		}).first();
+		if (!participant) {
+			return fail(404, { message: "This response no longer exists." });
+		}
+		if (participant.userId !== null) {
+			return fail(400, {
+				message: "Only guest responses can be removed.",
+			});
+		}
+
+		await db.orm.public.Participant.where({ id: participant.id }).delete();
+
+		return { success: true };
 	},
 } satisfies Actions;

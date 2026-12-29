@@ -5,7 +5,9 @@ import CheckIcon from "@lucide/svelte/icons/check";
 import ClockIcon from "@lucide/svelte/icons/clock";
 import LinkIcon from "@lucide/svelte/icons/link";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import UserPlusIcon from "@lucide/svelte/icons/user-plus";
 import UserRoundIcon from "@lucide/svelte/icons/user-round";
+import XIcon from "@lucide/svelte/icons/x";
 import type { SubmitFunction } from "@sveltejs/kit";
 import { onDestroy, onMount, tick, untrack } from "svelte";
 import { enhance } from "$app/forms";
@@ -470,6 +472,19 @@ onMount(() => {
 					aria-hidden="true"
 				></span>
 			</label>
+			{#if data.canManage && response.isGuest}
+				<form method="POST" action="?/removeGuestResponse" use:enhance>
+					<input type="hidden" name="participantId" value={response.id} />
+					<button
+						type="submit"
+						class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50"
+						aria-label={`Remove guest response from ${response.name}`}
+						title="Remove guest response"
+					>
+						<XIcon class="size-3.5" aria-hidden="true" />
+					</button>
+				</form>
+			{/if}
 		</div>
 	{/snippet}
 
@@ -484,6 +499,30 @@ onMount(() => {
 			<p class="mt-0.5 text-muted-foreground text-xs">
 				{data.responses.length} participant{data.responses.length === 1 ? "" : "s"}
 			</p>
+
+			{#if data.canManage}
+				<form method="POST" action="?/toggleGuestAccess" use:enhance class="mt-3">
+					<input
+						type="hidden"
+						name="allowGuests"
+						value={data.event.allowGuests ? "false" : "true"}
+					/>
+					<Button
+						type="submit"
+						variant="outline"
+						size="sm"
+						class="w-full justify-between"
+					>
+						<span class="inline-flex items-center gap-1.5">
+							<UserPlusIcon class="size-3.5" aria-hidden="true" />
+							Guest access
+						</span>
+						<Badge variant={data.event.allowGuests ? "default" : "outline"}>
+							{data.event.allowGuests ? "On" : "Off"}
+						</Badge>
+					</Button>
+				</form>
+			{/if}
 
 			{#if data.responses.length === 0}
 				<p class="mt-3 text-muted-foreground text-xs">No responses yet.</p>
