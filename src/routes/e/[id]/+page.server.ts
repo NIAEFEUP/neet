@@ -197,12 +197,6 @@ export const actions = {
 			return fail(400, { message: invalid });
 		}
 
-		const blocks = selectedToAvailability(
-			selected,
-			event.timezone,
-			SLOT_MINUTES,
-		);
-
 		let name: string;
 		let existingGuestId: string | null = null;
 		let newGuestIdentity: { token: string; hash: string } | null = null;
@@ -252,6 +246,12 @@ export const actions = {
 				newGuestIdentity = createGuestIdentity();
 			}
 		}
+
+		const blocks = selectedToAvailability(
+			selected,
+			event.timezone,
+			SLOT_MINUTES,
+		);
 
 		try {
 			await db.transaction(async (tx) => {
