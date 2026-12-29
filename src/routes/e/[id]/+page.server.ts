@@ -198,8 +198,6 @@ export const actions = {
 		}
 
 		let name: string;
-		let existingGuestId: string | null = null;
-		let newGuestIdentity: { token: string; hash: string } | null = null;
 
 		if (user) {
 			// Stored on the participant row so the responses list needs no join.
@@ -216,35 +214,6 @@ export const actions = {
 						"Too many guest submissions. Please wait a few minutes and try again.",
 				});
 			}
-
-			const cookieToken = cookies.get(guestCookieName(event.id));
-			if (cookieToken) {
-				const hash = hashGuestToken(cookieToken);
-				const existing = await db.orm.public.Participant.where({
-					eventId: event.id,
-				})
-					.where((participant) => participant.guestTokenHash.eq(hash))
-					.where((participant) => participant.userId.isNull())
-					.first();
-				existingGuestId = existing?.id ?? null;
-			}
-
-			if (!existingGuestId) {
-				const guestCount = await db.orm.public.Participant.where({
-					eventId: event.id,
-				})
-					.where((participant) => participant.userId.isNull())
-					.aggregate((aggregate) => ({ total: aggregate.count() }));
-
-				if (guestCount.total >= MAX_GUEST_RESPONSES_PER_EVENT) {
-					return fail(403, {
-						message:
-							"This event has reached the maximum number of guest responses.",
-					});
-				}
-
-				newGuestIdentity = createGuestIdentity();
-			}
 		}
 
 		const blocks = selectedToAvailability(
@@ -254,8 +223,9 @@ export const actions = {
 		);
 
 		try {
-			await db.transaction(async (tx) => {
+			const result = await db.transaction(async (tx) => {
 				let id: string;
+				let identity: { token: string; hash: string } | null = null;
 
 				if (user) {
 					const existing = await tx.orm.public.Participant.where({
@@ -276,23 +246,54 @@ export const actions = {
 						});
 						id = created.id;
 					}
-				} else if (existingGuestId) {
-					await tx.orm.public.Participant.where({
-						id: existingGuestId,
-					}).update({ name });
-					id = existingGuestId;
 				} else {
-					// Guest identity is issued by the server; callers never pass one.
-					if (!newGuestIdentity) {
-						throw new Error("Missing guest identity");
+					// Serialize guest admission per event so concurrent new guests
+					// cannot all pass the cap check at the boundary.
+					const lockPlan = db.raw
+						.sql`SELECT id FROM "public"."Event" WHERE id = ${event.id}::uuid FOR UPDATE`
+						.returnsRow({ id: "pg/uuid@1" })
+						.build();
+					await tx.query(lockPlan);
+
+					const cookieToken = cookies.get(guestCookieName(event.id));
+					let existingGuestId: string | null = null;
+					if (cookieToken) {
+						const hash = hashGuestToken(cookieToken);
+						const existing = await tx.orm.public.Participant.where({
+							eventId: event.id,
+						})
+							.where((participant) => participant.guestTokenHash.eq(hash))
+							.where((participant) => participant.userId.isNull())
+							.first();
+						existingGuestId = existing?.id ?? null;
 					}
-					const created = await tx.orm.public.Participant.create({
-						eventId: event.id,
-						userId: null,
-						guestTokenHash: newGuestIdentity.hash,
-						name,
-					});
-					id = created.id;
+
+					if (existingGuestId) {
+						await tx.orm.public.Participant.where({
+							id: existingGuestId,
+						}).update({ name });
+						id = existingGuestId;
+					} else {
+						const guestCount = await tx.orm.public.Participant.where({
+							eventId: event.id,
+						})
+							.where((participant) => participant.userId.isNull())
+							.aggregate((aggregate) => ({ total: aggregate.count() }));
+
+						if (guestCount.total >= MAX_GUEST_RESPONSES_PER_EVENT) {
+							return { kind: "cap" as const };
+						}
+
+						// Guest identity is issued by the server; callers never pass one.
+						identity = createGuestIdentity();
+						const created = await tx.orm.public.Participant.create({
+							eventId: event.id,
+							userId: null,
+							guestTokenHash: identity.hash,
+							name,
+						});
+						id = created.id;
+					}
 				}
 
 				// The ORM's delete removes a single row for a non-unique filter;
@@ -312,13 +313,20 @@ export const actions = {
 					});
 				}
 
-				return id;
+				return { kind: "save" as const, identity };
 			});
 
-			if (newGuestIdentity) {
+			if (result.kind === "cap") {
+				return fail(403, {
+					message:
+						"This event has reached the maximum number of guest responses.",
+				});
+			}
+
+			if (result.identity) {
 				cookies.set(
 					guestCookieName(event.id),
-					newGuestIdentity.token,
+					result.identity.token,
 					guestCookieSettings(event.id),
 				);
 			}
