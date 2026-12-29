@@ -250,10 +250,13 @@ export const actions = {
 					// Serialize guest admission per event so concurrent new guests
 					// cannot all pass the cap check at the boundary.
 					const lockPlan = db.raw
-						.sql`SELECT id FROM "public"."Event" WHERE id = ${event.id}::uuid FOR UPDATE`
-						.returnsRow({ id: "pg/uuid@1" })
+						.sql`SELECT id, "allowGuests" FROM "public"."Event" WHERE id = ${event.id}::uuid FOR UPDATE`
+						.returnsRow({ id: "pg/uuid@1", allowGuests: "pg/bool@1" })
 						.build();
-					await tx.query(lockPlan);
+					const [lockedEvent] = await tx.query(lockPlan);
+					if (!lockedEvent?.allowGuests) {
+						return { kind: "guest_disabled" as const };
+					}
 
 					const cookieToken = cookies.get(guestCookieName(event.id));
 					let existingGuestId: string | null = null;
@@ -315,6 +318,12 @@ export const actions = {
 
 				return { kind: "save" as const, identity };
 			});
+
+			if (result.kind === "guest_disabled") {
+				return fail(401, {
+					message: "Sign in again to save your availability.",
+				});
+			}
 
 			if (result.kind === "cap") {
 				return fail(403, {
