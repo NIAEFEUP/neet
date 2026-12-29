@@ -343,17 +343,19 @@ export const actions = {
 	toggleGuestAccess: async ({ request, params, locals }) => {
 		const user = locals.user;
 		if (!user) {
-			return fail(401, { message: "Sign in again to change guest access." });
+			return fail(401, {
+				guestAccessError: "Sign in again to change guest access.",
+			});
 		}
 
 		const event = await db.orm.public.Event.where({ id: params.id }).first();
 		if (!event) {
-			return fail(404, { message: "This event no longer exists." });
+			return fail(404, { guestAccessError: "This event no longer exists." });
 		}
 
 		if (!(await isEventCreator(event.id, user.id))) {
 			return fail(403, {
-				message: "Only event creators can change guest access.",
+				guestAccessError: "Only event creators can change guest access.",
 			});
 		}
 
@@ -368,24 +370,26 @@ export const actions = {
 	removeGuestResponse: async ({ request, params, locals }) => {
 		const user = locals.user;
 		if (!user) {
-			return fail(401, { message: "Sign in again to remove a response." });
+			return fail(401, {
+				removeGuestError: "Sign in again to remove a response.",
+			});
 		}
 
 		const event = await db.orm.public.Event.where({ id: params.id }).first();
 		if (!event) {
-			return fail(404, { message: "This event no longer exists." });
+			return fail(404, { removeGuestError: "This event no longer exists." });
 		}
 
 		if (!(await isEventCreator(event.id, user.id))) {
 			return fail(403, {
-				message: "Only event creators can remove guest responses.",
+				removeGuestError: "Only event creators can remove guest responses.",
 			});
 		}
 
 		const form = await request.formData();
 		const participantId = form.get("participantId")?.toString().trim() ?? "";
 		if (!participantId) {
-			return fail(400, { message: "Missing guest response." });
+			return fail(400, { removeGuestError: "Missing guest response." });
 		}
 
 		const participant = await db.orm.public.Participant.where({
@@ -393,11 +397,11 @@ export const actions = {
 			eventId: event.id,
 		}).first();
 		if (!participant) {
-			return fail(404, { message: "This response no longer exists." });
+			return fail(404, { removeGuestError: "This response no longer exists." });
 		}
 		if (participant.userId !== null) {
 			return fail(400, {
-				message: "Only guest responses can be removed.",
+				removeGuestError: "Only guest responses can be removed.",
 			});
 		}
 

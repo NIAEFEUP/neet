@@ -521,6 +521,11 @@ onMount(() => {
 							{data.event.allowGuests ? "On" : "Off"}
 						</Badge>
 					</Button>
+					{#if form?.guestAccessError}
+						<p class="mt-2 text-destructive text-xs" role="alert">
+							{form.guestAccessError}
+						</p>
+					{/if}
 				</form>
 			{/if}
 
@@ -552,6 +557,11 @@ onMount(() => {
 						{@render participantRow(response)}
 					{/each}
 				</div>
+				{#if form?.removeGuestError}
+					<p class="mt-2 text-destructive text-xs" role="alert">
+						{form.removeGuestError}
+					</p>
+				{/if}
 			{/if}
 
 			<Separator class="my-4" />
