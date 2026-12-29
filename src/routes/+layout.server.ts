@@ -6,12 +6,24 @@ import type { LayoutServerLoad } from "./$types";
 const PUBLIC_PATHS = new Set(["/", "/login"]);
 
 /**
+ * Event pages decide for themselves whether guests can view them, based on
+ * the event's `allowGuests` flag, so the layout lets them through.
+ */
+function isEventPath(pathname: string): boolean {
+	return /^\/e\/[^/]+$/.test(pathname);
+}
+
+/**
  * Exposes the signed-in member and the events they create to the app shell.
  * The floating sidebar lists those events as quick links.
  */
 export const load: LayoutServerLoad = async ({ locals, url }) => {
 	// Never bounce a public route onto itself (or /login onto /login).
-	if (!locals.user && !PUBLIC_PATHS.has(url.pathname)) {
+	if (
+		!locals.user &&
+		!PUBLIC_PATHS.has(url.pathname) &&
+		!isEventPath(url.pathname)
+	) {
 		const redirectTo = `${url.pathname}${url.search}`;
 		redirect(303, `/login?redirectTo=${encodeURIComponent(redirectTo)}`);
 	}

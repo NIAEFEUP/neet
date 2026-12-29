@@ -31,10 +31,11 @@ export type CellVisualState =
 
 export type SelectedCells = Record<CellKey, CellMode>;
 
-/** One guest's public response, with their hours expanded to editable cells. */
+/** One participant's public response, with their hours expanded to editable cells. */
 export interface PublicResponse {
 	id: string;
 	name: string;
+	isGuest: boolean;
 	selected: SelectedCells;
 }
 
