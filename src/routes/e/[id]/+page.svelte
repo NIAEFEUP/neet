@@ -243,6 +243,7 @@ const handleRemoveGuestEnhance = (guestId: string): SubmitFunction => {
 			await update();
 			if (result.type !== "success") return;
 
+			clearSlotSelection();
 			if (hoveredResponseId === guestId) hoveredResponseId = null;
 			const remaining = selectedResponseIds.filter(
 				(selectedId) => selectedId !== guestId,
