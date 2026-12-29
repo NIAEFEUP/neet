@@ -117,6 +117,7 @@ function handleCornerAction() {
 
 let eventTitle = $state(untrack(() => form?.title ?? ""));
 let eventDescription = $state(untrack(() => form?.description ?? ""));
+let allowGuests = $state(untrack(() => form?.allowGuests ?? false));
 let selectedCreators = $state<MemberOption[]>(
 	untrack(() => (form?.creators ? [...form.creators] : [])),
 );
@@ -432,6 +433,30 @@ const handleEnhance: SubmitFunction = ({ formData, cancel }) => {
 					</div>
 				</div>
 			</div>
+		</section>
+
+		<section aria-labelledby="guest-access-heading" class="space-y-2.5">
+			<h2 id="guest-access-heading" class="text-sm font-medium text-muted-foreground">
+				Guest access
+			</h2>
+
+			<label class="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-4 py-3.5 transition-colors hover:bg-muted/40 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 sm:px-5">
+				<input
+					type="checkbox"
+					name="allowGuests"
+					bind:checked={allowGuests}
+					class="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary"
+				/>
+				<span class="space-y-0.5">
+					<span class="block font-medium text-sm">
+						Allow guests without an account
+					</span>
+					<span class="block text-muted-foreground text-xs leading-5">
+						Anyone with the link can enter a name and share their availability
+						for this event. Guests can't create events or access anything else.
+					</span>
+				</span>
+			</label>
 		</section>
 
 		<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3">

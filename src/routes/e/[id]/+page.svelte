@@ -5,7 +5,9 @@ import CheckIcon from "@lucide/svelte/icons/check";
 import ClockIcon from "@lucide/svelte/icons/clock";
 import LinkIcon from "@lucide/svelte/icons/link";
 import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+import UserPlusIcon from "@lucide/svelte/icons/user-plus";
 import UserRoundIcon from "@lucide/svelte/icons/user-round";
+import XIcon from "@lucide/svelte/icons/x";
 import type { SubmitFunction } from "@sveltejs/kit";
 import { onDestroy, onMount, tick, untrack } from "svelte";
 import { enhance } from "$app/forms";
@@ -19,10 +21,14 @@ import {
 	parseTime,
 	TimeGrid,
 } from "$lib";
+import GoogleSignInButton from "$lib/components/auth/GoogleSignInButton.svelte";
+import { Badge } from "$lib/components/ui/badge";
 import { Button } from "$lib/components/ui/button";
+import { Input } from "$lib/components/ui/input";
 import { Label } from "$lib/components/ui/label";
 import * as Select from "$lib/components/ui/select";
 import { Separator } from "$lib/components/ui/separator";
+import { MAX_GUEST_NAME_LENGTH } from "$lib/guest";
 import type { ActionData, PageData } from "./$types";
 
 let { data, form } = $props<{ data: PageData; form: ActionData }>();
@@ -34,6 +40,13 @@ let brush = $state<CellMode>("yes");
 let isSubmitting = $state(false);
 let saved = $state(false);
 let view = $state<"responses" | "answer">("responses");
+let guestName = $state(
+	untrack(() => (data.user ? "" : (data.participant?.name ?? ""))),
+);
+let guestConfirmed = $state(
+	untrack(() => !data.user && data.participant !== null),
+);
+let guestError = $state("");
 let copyStatus = $state<"idle" | "copied" | "error">("idle");
 let copyStatusResetTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -47,6 +60,8 @@ let selectedSlotBlock = $state<SlotBlock | null>(null);
 const activeSlotBlock = $derived(selectedSlotBlock ?? hoveredSlotBlock);
 
 const dates = $derived(data.event.proposedDates);
+const isGuestViewer = $derived(!data.user);
+const loginRedirectTarget = $derived(`${page.url.pathname}${page.url.search}`);
 const eventColor = $derived(data.event.color);
 const headerHasColor = $derived(eventColor !== "");
 const headerIsLight = $derived(!headerHasColor || isLightColor(eventColor));
@@ -170,6 +185,21 @@ function markDirty() {
 	saved = false;
 }
 
+function confirmGuest() {
+	const name = guestName.trim();
+	if (!name) {
+		guestError = "Enter your name to continue.";
+		return;
+	}
+	if (name.length > MAX_GUEST_NAME_LENGTH) {
+		guestError = `Names can be at most ${MAX_GUEST_NAME_LENGTH} characters.`;
+		return;
+	}
+	guestName = name;
+	guestError = "";
+	guestConfirmed = true;
+}
+
 async function openAnswer() {
 	saved = false;
 	hoveredResponseId = null;
@@ -207,6 +237,23 @@ function toggleResponse(id: string) {
 		: [...selectedResponseIds, id];
 }
 
+const handleRemoveGuestEnhance = (guestId: string): SubmitFunction => {
+	return () => {
+		return async ({ result, update }) => {
+			await update();
+			if (result.type !== "success") return;
+
+			clearSlotSelection();
+			if (hoveredResponseId === guestId) hoveredResponseId = null;
+			const remaining = selectedResponseIds.filter(
+				(selectedId) => selectedId !== guestId,
+			);
+			if (remaining.length === 0) showEveryone();
+			else selectedResponseIds = remaining;
+		};
+	};
+};
+
 async function copyLink() {
 	try {
 		await navigator.clipboard.writeText(page.url.href);
@@ -231,6 +278,7 @@ const handleEnhance: SubmitFunction = () => {
 		if (result.type === "success") {
 			showEveryone();
 			clearSlotSelection();
+			if (isGuestViewer) guestConfirmed = true;
 			saved = true;
 			view = "responses";
 		}
@@ -366,72 +414,99 @@ onMount(() => {
 	{#snippet participantRow(response: PublicResponse)}
 		{@const checked = selectedResponseIds.includes(response.id)}
 		{@const status = slotStatusFor(response.id)}
-		<label
-			class={[
-				"participant-row group relative flex w-full cursor-pointer items-center overflow-hidden rounded-md py-1.5 pr-2 font-medium text-sm transition-colors duration-150",
-				checked ? "bg-muted/60" : "hover:bg-muted/60",
-			]}
-			onmouseenter={() => {
-				if (!activeSlotBlock) hoveredResponseId = response.id;
-			}}
-		>
-			<input
-				type="checkbox"
-				class="sr-only"
-				checked={checked}
-				onchange={() => toggleResponse(response.id)}
-				onfocus={() => {
+		<div class="flex items-center gap-0.5">
+			<label
+				class={[
+					"participant-row group relative flex min-w-0 flex-1 cursor-pointer items-center overflow-hidden rounded-md py-1.5 pr-2 font-medium text-sm transition-colors duration-150",
+					checked ? "bg-muted/60" : "hover:bg-muted/60",
+				]}
+				onmouseenter={() => {
 					if (!activeSlotBlock) hoveredResponseId = response.id;
 				}}
-				onblur={() => (hoveredResponseId = null)}
-			/>
-			<span
-				class={[
-					"participant-checkbox pointer-events-none absolute top-1/2 left-2 flex size-4 -translate-y-1/2 items-center justify-center rounded-[5px] border shadow-xs transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:ring-2 group-focus-within:ring-ring/50",
-					checked
-						? "scale-100 border-primary bg-primary text-primary-foreground opacity-100"
-						: "scale-90 border-input bg-background opacity-0 group-focus-within:scale-100 group-focus-within:opacity-100",
-				]}
-				aria-hidden="true"
 			>
-				<CheckIcon
-					class={`size-3 transition-opacity duration-100 ${checked ? "opacity-100" : "opacity-0"}`}
+				<input
+					type="checkbox"
+					class="sr-only"
+					checked={checked}
+					onchange={() => toggleResponse(response.id)}
+					onfocus={() => {
+						if (!activeSlotBlock) hoveredResponseId = response.id;
+					}}
+					onblur={() => (hoveredResponseId = null)}
 				/>
-			</span>
-			<span
-				class={[
-					"participant-name min-w-0 flex-1 truncate pr-6 pl-2 transition-[translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-					checked ? "translate-x-6" : "group-focus-within:translate-x-6",
-					status === "yes" && "text-green-700",
-					status === "maybe" && "text-amber-700",
-					status === "no" && "text-muted-foreground line-through decoration-1",
-				]}
-			>
-				{response.name}
-				{#if status}
-					<span class="sr-only">
-						— {status === "yes"
-							? "available"
-							: status === "maybe"
-								? "if need be"
-								: "not available"}
-					</span>
-				{/if}
-			</span>
-			<span
-				class={[
-					"participant-status-dot pointer-events-none absolute top-1/2 right-2 size-1.5 -translate-y-1/2 rounded-full transition-[opacity,translate,scale,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-					status
-						? "translate-x-0 scale-100 opacity-100"
-						: "translate-x-3 scale-50 opacity-0",
-					status === "yes" && "bg-green-700",
-					status === "maybe" && "bg-amber-500",
-					status === "no" && "bg-neutral-300",
-					{ "is-hiding": !status },
-				]}
-				aria-hidden="true"
-			></span>
-		</label>
+				<span
+					class={[
+						"participant-checkbox pointer-events-none absolute top-1/2 left-2 flex size-4 -translate-y-1/2 items-center justify-center rounded-[5px] border shadow-xs transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:ring-2 group-focus-within:ring-ring/50",
+						checked
+							? "scale-100 border-primary bg-primary text-primary-foreground opacity-100"
+							: "scale-90 border-input bg-background opacity-0 group-focus-within:scale-100 group-focus-within:opacity-100",
+					]}
+					aria-hidden="true"
+				>
+					<CheckIcon
+						class={`size-3 transition-opacity duration-100 ${checked ? "opacity-100" : "opacity-0"}`}
+					/>
+				</span>
+				<span
+					class={[
+						"participant-name flex min-w-0 flex-1 items-center gap-1.5 pr-6 pl-2 transition-[translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+						checked ? "translate-x-6" : "group-focus-within:translate-x-6",
+						status === "yes" && "text-green-700",
+						status === "maybe" && "text-amber-700",
+						status === "no" && "text-muted-foreground line-through decoration-1",
+					]}
+				>
+					<span class="truncate">{response.name}</span>
+					{#if response.isGuest}
+						<Badge
+							variant="secondary"
+							class="h-4 shrink-0 px-1.5 text-[10px] uppercase tracking-wide"
+						>
+							guest
+						</Badge>
+					{/if}
+					{#if status}
+						<span class="sr-only">
+							— {status === "yes"
+								? "available"
+								: status === "maybe"
+									? "if need be"
+									: "not available"}
+						</span>
+					{/if}
+				</span>
+				<span
+					class={[
+						"participant-status-dot pointer-events-none absolute top-1/2 right-2 size-1.5 -translate-y-1/2 rounded-full transition-[opacity,translate,scale,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+						status
+							? "translate-x-0 scale-100 opacity-100"
+							: "translate-x-3 scale-50 opacity-0",
+						status === "yes" && "bg-green-700",
+						status === "maybe" && "bg-amber-500",
+						status === "no" && "bg-neutral-300",
+						{ "is-hiding": !status },
+					]}
+					aria-hidden="true"
+				></span>
+			</label>
+			{#if data.canManage && response.isGuest}
+				<form
+					method="POST"
+					action="?/removeGuestResponse"
+					use:enhance={handleRemoveGuestEnhance(response.id)}
+				>
+					<input type="hidden" name="participantId" value={response.id} />
+					<button
+						type="submit"
+						class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/50"
+						aria-label={`Remove guest response from ${response.name}`}
+						title="Remove guest response"
+					>
+						<XIcon class="size-3.5" aria-hidden="true" />
+					</button>
+				</form>
+			{/if}
+		</div>
 	{/snippet}
 
 	{#snippet responsesSidebar()}
@@ -445,6 +520,35 @@ onMount(() => {
 			<p class="mt-0.5 text-muted-foreground text-xs">
 				{data.responses.length} participant{data.responses.length === 1 ? "" : "s"}
 			</p>
+
+			{#if data.canManage}
+				<form method="POST" action="?/toggleGuestAccess" use:enhance class="mt-3">
+					<input
+						type="hidden"
+						name="allowGuests"
+						value={data.event.allowGuests ? "false" : "true"}
+					/>
+					<Button
+						type="submit"
+						variant="outline"
+						size="sm"
+						class="w-full justify-between"
+					>
+						<span class="inline-flex items-center gap-1.5">
+							<UserPlusIcon class="size-3.5" aria-hidden="true" />
+							Guest access
+						</span>
+						<Badge variant={data.event.allowGuests ? "default" : "outline"}>
+							{data.event.allowGuests ? "On" : "Off"}
+						</Badge>
+					</Button>
+					{#if form?.guestAccessError}
+						<p class="mt-2 text-destructive text-xs" role="alert">
+							{form.guestAccessError}
+						</p>
+					{/if}
+				</form>
+			{/if}
 
 			{#if data.responses.length === 0}
 				<p class="mt-3 text-muted-foreground text-xs">No responses yet.</p>
@@ -474,6 +578,11 @@ onMount(() => {
 						{@render participantRow(response)}
 					{/each}
 				</div>
+				{#if form?.removeGuestError}
+					<p class="mt-2 text-destructive text-xs" role="alert">
+						{form.removeGuestError}
+					</p>
+				{/if}
 			{/if}
 
 			<Separator class="my-4" />
@@ -493,7 +602,7 @@ onMount(() => {
 	<div class="mt-8">
 		{#if view === "responses"}
 			<div
-				class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-8"
+				class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-8"
 				data-slot-selection-root
 			>
 			<section aria-labelledby="responses-heading" class="min-w-0">
@@ -548,11 +657,83 @@ onMount(() => {
 
 			{@render responsesSidebar()}
 		</div>
-	{:else}
-		<form method="POST" use:enhance={handleEnhance}>
-			<input type="hidden" name="selected" value={JSON.stringify(selected)} />
+	{:else if isGuestViewer && !guestConfirmed}
+		<section
+			aria-labelledby="availability-heading"
+			class="mx-auto w-full max-w-md rounded-2xl border border-border bg-card px-5 py-6 sm:px-7"
+		>
+			<div class="flex items-start justify-between gap-4">
+				<div>
+					<h2
+						id="availability-heading"
+						class="scroll-mt-[calc(var(--header-h)+1rem)] font-semibold text-2xl tracking-tight"
+					>
+						Answer as a guest
+					</h2>
+					<p class="mt-1.5 text-muted-foreground text-sm">
+						Enter your name to share your availability for this event. No
+						account needed.
+					</p>
+				</div>
+				<Button type="button" variant="outline" size="sm" onclick={closeAnswer}>
+					<ArrowLeftIcon aria-hidden="true" />
+					Responses
+				</Button>
+			</div>
 
-			<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-8">
+			<form
+				class="mt-5 space-y-2"
+				onsubmit={(event) => {
+					event.preventDefault();
+					confirmGuest();
+				}}
+			>
+				<Label for="guest-name">Your name</Label>
+				<Input
+					id="guest-name"
+					name="name"
+					bind:value={guestName}
+					maxlength={MAX_GUEST_NAME_LENGTH}
+					autocomplete="name"
+					placeholder="Your name"
+					required
+					class="h-11 sm:h-9"
+					aria-invalid={guestError ? "true" : undefined}
+					oninput={() => (guestError = "")}
+				/>
+				{#if guestError}
+					<p class="text-destructive text-xs" role="alert">{guestError}</p>
+				{/if}
+				<Button type="submit" class="mt-2 h-11 w-full sm:h-9">
+					Continue as guest
+				</Button>
+			</form>
+
+			<div class="my-5 flex items-center gap-3">
+				<Separator class="flex-1" />
+				<span class="text-muted-foreground text-xs">or</span>
+				<Separator class="flex-1" />
+			</div>
+
+			<GoogleSignInButton
+				class="w-full justify-center"
+				callbackURL={loginRedirectTarget}
+				errorCallbackURL={`/login?redirectTo=${encodeURIComponent(loginRedirectTarget)}`}
+			/>
+			<p class="mt-3 text-center text-muted-foreground text-xs leading-5">
+				Workspace members can sign in to answer as themselves.
+			</p>
+		</section>
+	{:else}
+		<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem] xl:gap-8">
+			<form
+				method="POST"
+				action="?/saveAvailability"
+				use:enhance={handleEnhance}
+				class="min-w-0"
+			>
+				<input type="hidden" name="selected" value={JSON.stringify(selected)} />
+
 				<section aria-labelledby="availability-heading" class="min-w-0">
 					<div
 						class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
@@ -600,23 +781,42 @@ onMount(() => {
 
 					<div class="mt-5 flex flex-wrap items-end gap-x-5 gap-y-4">
 						<div class="w-full space-y-1.5 sm:w-52">
-							<span
-								class="font-medium text-[11px] text-muted-foreground uppercase tracking-wide"
-							>
-								Answering as
-							</span>
-							<p class="flex h-9 items-center gap-2 text-sm">
-								{#if data.user?.image}
-									<img
-										src={data.user.image}
-										alt=""
-										width="20"
-										height="20"
-										class="size-5 shrink-0 rounded-full"
-									/>
-								{/if}
-								<span class="truncate">{data.user?.name ?? "Your account"}</span>
-							</p>
+							{#if isGuestViewer}
+								<Label
+									for="guest-name"
+									class="font-medium text-[11px] text-muted-foreground uppercase tracking-wide"
+								>
+									Answering as
+								</Label>
+								<Input
+									id="guest-name"
+									name="name"
+									bind:value={guestName}
+									maxlength={MAX_GUEST_NAME_LENGTH}
+									autocomplete="name"
+									placeholder="Your name"
+									required
+									class="h-9"
+								/>
+							{:else}
+								<span
+									class="font-medium text-[11px] text-muted-foreground uppercase tracking-wide"
+								>
+									Answering as
+								</span>
+								<p class="flex h-9 items-center gap-2 text-sm">
+									{#if data.user?.image}
+										<img
+											src={data.user.image}
+											alt=""
+											width="20"
+											height="20"
+											class="size-5 shrink-0 rounded-full"
+										/>
+									{/if}
+									<span class="truncate">{data.user?.name ?? "Your account"}</span>
+								</p>
+							{/if}
 						</div>
 
 						<div class="w-full space-y-1.5 sm:w-52">
@@ -686,11 +886,10 @@ onMount(() => {
 						</p>
 					{/if}
 				</section>
+			</form>
 
-				{@render responsesSidebar()}
-			</div>
-
-		</form>
+			{@render responsesSidebar()}
+		</div>
 		{/if}
 	</div>
 </div>

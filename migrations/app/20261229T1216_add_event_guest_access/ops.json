@@ -1,0 +1,168 @@
+[
+  {
+    "id": "column.public.Event.allowGuests",
+    "label": "Add column \"allowGuests\" to \"Event\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "allowGuests",
+        "table": "Event"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"allowGuests\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Event",
+          "allowGuests"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"allowGuests\"",
+        "sql": "ALTER TABLE \"public\".\"Event\" ADD COLUMN \"allowGuests\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"allowGuests\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Event",
+          "allowGuests"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Participant.guestTokenHash",
+    "label": "Add column \"guestTokenHash\" to \"Participant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "guestTokenHash",
+        "table": "Participant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"guestTokenHash\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Participant",
+          "guestTokenHash"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"guestTokenHash\"",
+        "sql": "ALTER TABLE \"public\".\"Participant\" ADD COLUMN \"guestTokenHash\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"guestTokenHash\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Participant",
+          "guestTokenHash"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.Participant.userId",
+    "label": "Drop NOT NULL on \"Participant\".\"userId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "userId",
+        "table": "Participant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"userId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Participant",
+          "userId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"userId\"",
+        "sql": "ALTER TABLE \"public\".\"Participant\" ALTER COLUMN \"userId\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"userId\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Participant",
+          "userId",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Participant.Participant_eventId_guestTokenHash_idx_47cdad54",
+    "label": "Create index \"Participant_eventId_guestTokenHash_idx_47cdad54\" on \"Participant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Participant_eventId_guestTokenHash_idx_47cdad54",
+        "table": "Participant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Participant_eventId_guestTokenHash_idx_47cdad54\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Participant_eventId_guestTokenHash_idx_47cdad54\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Participant_eventId_guestTokenHash_idx_47cdad54\"",
+        "sql": "CREATE INDEX \"Participant_eventId_guestTokenHash_idx_47cdad54\" ON \"public\".\"Participant\" (\"eventId\", \"guestTokenHash\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Participant_eventId_guestTokenHash_idx_47cdad54\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Participant_eventId_guestTokenHash_idx_47cdad54\""
+        ]
+      }
+    ]
+  }
+]

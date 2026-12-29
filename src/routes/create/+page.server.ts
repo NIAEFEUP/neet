@@ -29,6 +29,8 @@ export const actions = {
 			eventColorStr === "" || /^#[0-9a-f]{6}$/i.test(eventColorStr)
 				? eventColorStr
 				: "";
+		const allowGuests =
+			data.get("allowGuests") === "on" || data.get("allowGuests") === "true";
 		const startTimeStr = data.get("startTime")?.toString().trim() || null;
 		const endTimeStr = data.get("endTime")?.toString().trim() || null;
 		const creatorIds = [
@@ -65,6 +67,7 @@ export const actions = {
 					title: titleStr,
 					description: descriptionStr,
 					eventColor,
+					allowGuests,
 					dates: dateStrs,
 					startTime: startTimeStr,
 					endTime: endTimeStr,
@@ -81,6 +84,7 @@ export const actions = {
 			title: titleStr,
 			description: descriptionStr,
 			eventColor,
+			allowGuests,
 			dates: dateStrs,
 			startTime: startTimeStr,
 			endTime: endTimeStr,
@@ -222,6 +226,7 @@ export const actions = {
 							proposedDates,
 							startTime: startTimeStr,
 							endTime: endTimeStr,
+							allowGuests,
 						});
 
 						for (const creatorId of [user.id, ...creatorIds]) {
